@@ -138,7 +138,7 @@ def list_application_documents(
         raise HTTPException(status_code=404, detail="Application not found")
 
     records = documents.find(
-        {"uploaded_by": application["applicant_email"]}
+        {"application_id": object_id}
     ).sort("uploaded_at", ASCENDING)
 
     return [

@@ -20,7 +20,9 @@ function App() {
 
   const [applications, setApplications] = useState([]);
   const [applicationsError, setApplicationsError] = useState("");
+  const [applicationsMessage, setApplicationsMessage] = useState("");
   const [applicationsLoaded, setApplicationsLoaded] = useState(false);
+  const [creatingApplication, setCreatingApplication] = useState(false);
 
   const [reviewQueue, setReviewQueue] = useState([]);
   const [reviewQueueError, setReviewQueueError] = useState("");
@@ -28,6 +30,9 @@ function App() {
   const [reviewQueueLoaded, setReviewQueueLoaded] = useState(false);
   const [documentsByApplication, setDocumentsByApplication] = useState({});
   const [documentsErrors, setDocumentsErrors] = useState({});
+  const [verificationReports, setVerificationReports] = useState({});
+  const [verificationReportErrors, setVerificationReportErrors] = useState({});
+  const [generatingReportFor, setGeneratingReportFor] = useState(null);
   const [decisionReasons, setDecisionReasons] = useState({});
   const [decisionError, setDecisionError] = useState("");
   const [submittingDecisionFor, setSubmittingDecisionFor] = useState(null);
@@ -99,6 +104,9 @@ function App() {
 
       setDocumentsByApplication({});
       setDocumentsErrors({});
+      setVerificationReports({});
+      setVerificationReportErrors({});
+      setGeneratingReportFor(null);
       setDecisionReasons({});
       setDecisionError("");
       setDocumentRequestMessages({});
@@ -148,6 +156,40 @@ function App() {
     }
   }
 
+  async function createApplication() {
+    setApplicationsError("");
+    setApplicationsMessage("");
+
+    const token = localStorage.getItem("access_token");
+    if (!token) {
+      setApplicationsError("Please sign in again to create an application.");
+      return;
+    }
+
+    setCreatingApplication(true);
+
+    try {
+      const response = await fetch(`${API_URL}/applications`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        setApplicationsError(data.detail || "Could not create application.");
+        return;
+      }
+
+      setApplications((current) => [data, ...current]);
+      setApplicationsLoaded(true);
+      setApplicationsMessage("Application created. You can upload a PDF below.");
+    } catch {
+      setApplicationsError("Could not reach the backend.");
+    } finally {
+      setCreatingApplication(false);
+    }
+  }
+
   async function loadReviewQueue() {
     setReviewQueueError("");
     setDecisionError("");
@@ -173,6 +215,9 @@ function App() {
       setReviewQueueLoaded(true);
       setDocumentsByApplication({});
       setDocumentsErrors({});
+      setVerificationReports({});
+      setVerificationReportErrors({});
+      setGeneratingReportFor(null);
     } catch {
       setReviewQueueError("Could not reach the backend.");
     }
@@ -220,6 +265,57 @@ function App() {
     }
   }
 
+  async function generateVerificationReport(applicationId) {
+    setVerificationReportErrors((current) => ({
+      ...current,
+      [applicationId]: "",
+    }));
+
+    const token = localStorage.getItem("access_token");
+    if (!token) {
+      setVerificationReportErrors((current) => ({
+        ...current,
+        [applicationId]: "Please sign in again to generate the report.",
+      }));
+      return;
+    }
+
+    setGeneratingReportFor(applicationId);
+
+    try {
+      const response = await fetch(
+        API_URL + "/applications/" + applicationId + "/verification-report",
+        {
+          method: "POST",
+          headers: { Authorization: "Bearer " + token },
+        },
+      );
+      const data = await response.json();
+
+      if (!response.ok) {
+        setVerificationReportErrors((current) => ({
+          ...current,
+          [applicationId]:
+            typeof data.detail === "string"
+              ? data.detail
+              : data.detail?.message || "Could not generate the report.",
+        }));
+        return;
+      }
+
+      setVerificationReports((current) => ({
+        ...current,
+        [applicationId]: data,
+      }));
+    } catch {
+      setVerificationReportErrors((current) => ({
+        ...current,
+        [applicationId]: "Could not reach the backend.",
+      }));
+    } finally {
+      setGeneratingReportFor(null);
+    }
+  }
   async function submitDecision(applicationId, status) {
     setDecisionError("");
     setReviewQueueMessage("");
@@ -763,10 +859,17 @@ function App() {
 
             {user.role === "applicant" && (
               <>
-                <DocumentUpload />
-
                 <section>
                   <h2>My applications</h2>
+                  <button
+                    className="full-width"
+                    type="button"
+                    onClick={createApplication}
+                    disabled={creatingApplication}
+                  >
+                    {creatingApplication ? "Creating..." : "Create application"}
+                  </button>
+
                   <button
                     className="full-width"
                     type="button"
@@ -777,6 +880,9 @@ function App() {
 
                   {applicationsError && (
                     <p className="error">{applicationsError}</p>
+                  )}
+                  {applicationsMessage && (
+                    <p className="message">{applicationsMessage}</p>
                   )}
 
                   {applicationsLoaded && applications.length === 0 && (
@@ -837,6 +943,8 @@ function App() {
                           <br />
                           <strong>Created:</strong>{" "}
                           {new Date(application.created_at).toLocaleString()}
+
+                          <DocumentUpload applicationId={application.id} />
                         </li>
                       ))}
                     </ul>
@@ -942,6 +1050,106 @@ function App() {
                       </ul>
                     )}
 
+                    <button
+                      type="button"
+                      disabled={generatingReportFor === application.id}
+                      onClick={() =>
+                        generateVerificationReport(application.id)
+                      }
+                    >
+                      {generatingReportFor === application.id
+                        ? "Generating report..."
+                        : "Generate AI verification report"}
+                    </button>
+
+                    {verificationReportErrors[application.id] && (
+                      <p className="error">
+                        {verificationReportErrors[application.id]}
+                      </p>
+                    )}
+
+                    {verificationReports[application.id] && (
+                      <section className="request-details">
+                        <h4>AI verification report</h4>
+
+                        <p>
+                          <strong>AI recommendation:</strong>{" "}
+                          {verificationReports[application.id].recommendation}
+                        </p>
+
+                        <p>{verificationReports[application.id].summary}</p>
+
+                        {verificationReports[application.id].checks?.map(
+                          (check, index) => (
+                            <div key={check.rule_key + "-" + index}>
+                              <p>
+                                <strong>
+                                  {check.rule_key} — {check.result}
+                                </strong>
+                              </p>
+                              <p>{check.explanation}</p>
+
+                              {check.document_evidence?.length > 0 && (
+                                <div>
+                                  <strong>Document evidence:</strong>
+                                  <ul>
+                                    {check.document_evidence.map(
+                                      (quote, quoteIndex) => (
+                                        <li key={quoteIndex}>{quote}</li>
+                                      ),
+                                    )}
+                                  </ul>
+                                </div>
+                              )}
+                            </div>
+                          ),
+                        )}
+
+                        {verificationReports[application.id].citations?.length >
+                          0 && (
+                          <div>
+                            <strong>Reference sources:</strong>
+                            <ul>
+                              {verificationReports[
+                                application.id
+                              ].citations.map((item, citationIndex) => (
+                                <li key={item.chunk_id || citationIndex}>
+                                  {item.citation?.title ||
+                                    item.citation?.source_id ||
+                                    "Reference source"}
+                                  {item.citation?.synthetic
+                                    ? " (synthetic demo source)"
+                                    : ""}
+                                  {item.excerpt && <p>{item.excerpt}</p>}
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+
+                        {verificationReports[application.id].limitations
+                          ?.length > 0 && (
+                          <div>
+                            <strong>Limitations:</strong>
+                            <ul>
+                              {verificationReports[
+                                application.id
+                              ].limitations.map((limitation, index) => (
+                                <li key={index}>{limitation}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+
+                        <p>
+                          <strong>Human review required:</strong>{" "}
+                          {verificationReports[application.id]
+                            .human_review_required
+                            ? "Yes"
+                            : "No"}
+                        </p>
+                      </section>
+                    )}
                     <label htmlFor={`request-${application.id}`}>
                       Explain which additional documents are needed
                     </label>

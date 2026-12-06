@@ -1,7 +1,9 @@
 fastapi
 uvicorn[standard]
-
 pymongo
 pwdlib[argon2]
 PyJWT
 python-multipart
+pypdf
+ocrmypdf
+qdrant-client[fastembed]==1.20.0
