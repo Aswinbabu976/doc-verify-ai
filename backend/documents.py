@@ -7,14 +7,13 @@ from pathlib import Path
 from typing import Annotated
 from uuid import uuid4
 
+from audit import record_audit_event
+from auth import require_role, users
 from bson import ObjectId
 from bson.errors import InvalidId
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from pypdf import PdfReader
-
-from audit import record_audit_event
-from auth import require_role, users
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 documents = users.database["documents"]
@@ -43,7 +42,7 @@ def read_pdf_pages(content: bytes) -> tuple[list[dict], str, int]:
         for page_number, page in enumerate(reader.pages, start=1):
             try:
                 page_text = (page.extract_text() or "").strip()
-            except Exception:
+            except Exception:  # noqa: BLE001 - skip malformed PDF pages
                 page_extraction_failed = True
                 continue
 
@@ -77,13 +76,13 @@ def read_pdf_pages(content: bytes) -> tuple[list[dict], str, int]:
             return extracted_pages, "partial", page_count
         return [], "no_text", page_count
 
-    except Exception:
+    except Exception:  # noqa: BLE001 - return status for unreadable PDFs
         return [], "failed", 0
 
 
 def extract_pdf_pages(content: bytes) -> tuple[list[dict], str]:
     """Extract text directly, then OCR pages that have no embedded text."""
-    pages, status, page_count = read_pdf_pages(content)
+    pages, status, _page_count = read_pdf_pages(content)
 
     if status in {"complete", "truncated", "encrypted", "failed"}:
         return pages, status
@@ -129,7 +128,7 @@ def extract_pdf_pages(content: bytes) -> tuple[list[dict], str]:
         return pages, "ocr_timeout"
     except subprocess.CalledProcessError:
         return pages, "ocr_failed"
-    except Exception:
+    except Exception:  # noqa: BLE001 - return an OCR failure status
         return pages, "ocr_failed"
 
 

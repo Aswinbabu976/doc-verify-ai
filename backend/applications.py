@@ -1,14 +1,13 @@
 from datetime import UTC, datetime
 from typing import Annotated, Literal
 
+from audit import record_audit_event
+from auth import require_role, users
 from bson import ObjectId
 from bson.errors import InvalidId
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from pymongo import ASCENDING, DESCENDING
-
-from audit import record_audit_event
-from auth import require_role, users
 from verification_rules import get_active_rule_snapshot
 
 router = APIRouter(prefix="/applications", tags=["applications"])

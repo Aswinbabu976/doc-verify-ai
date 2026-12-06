@@ -1,12 +1,11 @@
 from datetime import UTC, datetime
 from typing import Annotated
 
+from audit import record_audit_event
+from auth import require_role, users
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from pymongo import ASCENDING, DESCENDING
-
-from audit import record_audit_event
-from auth import require_role, users
 
 router = APIRouter(prefix="/admin/rules", tags=["verification rules"])
 rules = users.database["verification_rule_versions"]
