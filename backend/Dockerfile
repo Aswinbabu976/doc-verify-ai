@@ -13,5 +13,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY main.py auth.py documents.py applications.py admin.py verification_rules.py audit.py reference_sources.py verification_reports.py ./
 COPY reference_materials ./reference_materials
+COPY prompt_loader.py ./
+COPY prompts ./prompts
 
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
