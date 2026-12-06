@@ -75,7 +75,7 @@ def find_student_name_answer(question: str, documents_context: list[dict]):
 
     for document in candidates:
         for line in document["text"].splitlines():
-            match = re.match(r"^\s*(?:student\s+name|student)\s*:\s*(.+?)\s*$", line, re.I)
+            match = re.match(r"^\s*(?:student\s+name|student)\s*:\s*(.+?)\s*$", line, re.IGNORECASE)
             if not match:
                 continue
             name = match.group(1).strip()
