@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-export default function DocumentUpload() {
+export default function DocumentUpload({ applicationId }) {
   const [file, setFile] = useState(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -9,6 +9,11 @@ export default function DocumentUpload() {
     event.preventDefault();
     setMessage("");
     setError("");
+
+    if (!applicationId) {
+      setError("Create or select an application before uploading.");
+      return;
+    }
 
     if (!file) {
       setError("Choose a PDF file first.");
@@ -27,6 +32,7 @@ export default function DocumentUpload() {
     }
 
     const formData = new FormData();
+    formData.append("application_id", applicationId);
     formData.append("file", file);
 
     try {
@@ -52,12 +58,14 @@ export default function DocumentUpload() {
   }
 
   return (
-    <section style={{ marginTop: "24px" }}>
-      <h2>Upload an application document</h2>
+    <section style={{ marginTop: "16px" }}>
+      <h3>Upload a document to this application</h3>
       <form onSubmit={handleUpload}>
-        <label htmlFor="document-file">PDF file (maximum 10 MB)</label>
+        <label htmlFor={`document-file-${applicationId}`}>
+          PDF file (maximum 10 MB)
+        </label>
         <input
-          id="document-file"
+          id={`document-file-${applicationId}`}
           type="file"
           accept=".pdf,application/pdf"
           onChange={(event) => setFile(event.target.files[0] || null)}

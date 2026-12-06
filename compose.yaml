@@ -15,9 +15,13 @@ services:
       - uploaded_documents:/app/uploads
     environment:
       MONGODB_URL: mongodb://mongodb:27017/docverify
+      OLLAMA_URL: http://ollama:11434
+      OLLAMA_MODEL: qwen2.5:1.5b
     depends_on:
       mongodb:
         condition: service_healthy
+      ollama:
+        condition: service_started
     healthcheck:
       test:
         - CMD
@@ -50,7 +54,15 @@ services:
     volumes:
       - qdrant_data:/qdrant/storage
 
+  ollama:
+    image: ollama/ollama
+    ports:
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+
 volumes:
   uploaded_documents:
   mongodb_data:
   qdrant_data:
+  ollama_data:

@@ -26,6 +26,14 @@ class FakeUsers:
         }
 
 
+class FakeApplicationsCollection:
+    def find_one(self, query):
+        return {
+            "_id": query["_id"],
+            "applicant_email": query["applicant_email"],
+        }
+
+
 class FakeDocumentsCollection:
     def insert_one(self, document):
         self.saved_document = document
@@ -45,6 +53,13 @@ def make_token(role: str) -> str:
 def test_applicant_can_upload_valid_pdf(monkeypatch, tmp_path):
     monkeypatch.setattr(auth_module, "users", FakeUsers("applicant"))
 
+    application_id = str(ObjectId())
+    monkeypatch.setattr(
+        documents_module,
+        "applications",
+        FakeApplicationsCollection(),
+    )
+
     fake_documents = FakeDocumentsCollection()
     monkeypatch.setattr(documents_module, "documents", fake_documents)
     monkeypatch.setattr(documents_module, "upload_directory", tmp_path)
@@ -52,6 +67,7 @@ def test_applicant_can_upload_valid_pdf(monkeypatch, tmp_path):
     response = client.post(
         "/documents",
         headers={"Authorization": f"Bearer {make_token('applicant')}"},
+        data={"application_id": application_id},
         files={
             "file": (
                 "synthetic.pdf",
@@ -69,6 +85,13 @@ def test_applicant_can_upload_valid_pdf(monkeypatch, tmp_path):
 
 def test_upload_rejects_non_pdf(monkeypatch, tmp_path):
     monkeypatch.setattr(auth_module, "users", FakeUsers("applicant"))
+
+    application_id = str(ObjectId())
+    monkeypatch.setattr(
+        documents_module,
+        "applications",
+        FakeApplicationsCollection(),
+    )
     monkeypatch.setattr(
         documents_module,
         "documents",
@@ -79,6 +102,7 @@ def test_upload_rejects_non_pdf(monkeypatch, tmp_path):
     response = client.post(
         "/documents",
         headers={"Authorization": f"Bearer {make_token('applicant')}"},
+        data={"application_id": application_id},
         files={"file": ("notes.txt", b"not a PDF", "text/plain")},
     )
 
