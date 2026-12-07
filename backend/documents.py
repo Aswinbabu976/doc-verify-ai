@@ -1,6 +1,9 @@
+import json
 import os
 import subprocess
 import tempfile
+import urllib.error
+import urllib.request
 from datetime import UTC, datetime
 from io import BytesIO
 from pathlib import Path
@@ -11,10 +14,12 @@ from bson import ObjectId
 from bson.errors import InvalidId
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field, ValidationError
 from pypdf import PdfReader
 
 from audit import record_audit_event
 from auth import require_role, users
+from prompt_loader import load_prompt
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 documents = users.database["documents"]
@@ -24,6 +29,79 @@ upload_directory = Path(os.getenv("UPLOAD_DIR", "/app/uploads"))
 max_upload_size = 10 * 1024 * 1024
 max_extracted_characters = 200_000
 ocr_timeout_seconds = 300
+
+ollama_url = os.getenv("OLLAMA_URL", "http://ollama:11434").rstrip("/")
+ollama_model = os.getenv("OLLAMA_MODEL", "qwen2.5:1.5b")
+configured_document_types = [
+    item.strip()
+    for item in os.getenv(
+        "DOCUMENT_TYPES",
+        "academic_transcript,language_test_result",
+    ).split(",")
+    if item.strip()
+]
+
+FIELD_NAMES = (
+    "student_name",
+    "institution",
+    "program",
+    "award_status",
+    "completion_date",
+    "test_name",
+    "test_date",
+    "score",
+    "valid_through",
+)
+
+FIELDS_BY_DOCUMENT_TYPE = {
+    "academic_transcript": (
+        "student_name",
+        "institution",
+        "program",
+        "award_status",
+        "completion_date",
+    ),
+    "language_test_result": (
+        "student_name",
+        "test_name",
+        "test_date",
+        "score",
+        "valid_through",
+    ),
+}
+
+
+class EvidenceQuote(BaseModel):
+    field: str | None = None
+    page_number: int | None = None
+    quote: str = Field(min_length=1, max_length=250)
+
+
+class ClassificationDraft(BaseModel):
+    document_type: str
+    explanation: str = Field(min_length=1, max_length=500)
+    evidence: list[EvidenceQuote] = Field(default_factory=list, max_length=3)
+    uncertain: bool = False
+
+
+class ExtractedFields(BaseModel):
+    student_name: str | None = None
+    institution: str | None = None
+    program: str | None = None
+    award_status: str | None = None
+    completion_date: str | None = None
+    test_name: str | None = None
+    test_date: str | None = None
+    score: str | None = None
+    valid_through: str | None = None
+
+
+class FieldExtractionDraft(BaseModel):
+    fields: ExtractedFields
+    evidence: list[EvidenceQuote] = Field(default_factory=list, max_length=9)
+    needs_review: list[str] = Field(default_factory=list, max_length=9)
+    explanation: str = Field(min_length=1, max_length=500)
+    uncertain: bool = False
 
 
 def read_pdf_pages(content: bytes) -> tuple[list[dict], str, int]:
@@ -133,6 +211,219 @@ def extract_pdf_pages(content: bytes) -> tuple[list[dict], str]:
         return pages, "ocr_failed"
 
 
+def call_ollama(prompt_name: str, payload: dict, response_model):
+    """Call Ollama for a schema-constrained JSON response."""
+    request_body = {
+        "model": ollama_model,
+        "stream": False,
+        "format": response_model.model_json_schema(),
+        "messages": [
+            {
+                "role": "system",
+                "content": load_prompt(prompt_name),
+            },
+            {
+                "role": "user",
+                "content": json.dumps(payload, ensure_ascii=False),
+            },
+        ],
+        "options": {
+            "temperature": 0,
+            "num_predict": 1000,
+        },
+    }
+
+    request = urllib.request.Request(
+        f"{ollama_url}/api/chat",
+        data=json.dumps(request_body).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+
+    try:
+        with urllib.request.urlopen(request, timeout=180) as response:
+            result = json.loads(response.read().decode("utf-8"))
+        return response_model.model_validate_json(result["message"]["content"])
+    except (
+        TimeoutError,
+        urllib.error.URLError,
+        json.JSONDecodeError,
+        KeyError,
+        ValidationError,
+    ):
+        return None
+
+
+def valid_evidence(
+    evidence: list[EvidenceQuote],
+    pages: list[dict],
+) -> list[EvidenceQuote]:
+    """Keep only quotes that occur verbatim on the cited page."""
+    page_text = {
+        page["page_number"]: page["text"]
+        for page in pages
+    }
+
+    return [
+        item
+        for item in evidence
+        if item.page_number in page_text
+        and item.quote.strip()
+        and item.quote.strip().casefold()
+        in page_text[item.page_number].casefold()
+    ]
+
+
+def classify_document(
+    filename: str,
+    pages: list[dict],
+    extraction_status: str,
+) -> dict:
+    text = "\n".join(
+        f"Page {page['page_number']}: {page['text']}"
+        for page in pages
+    )
+
+    if not text.strip():
+        return {
+            "document_type": "unknown",
+            "explanation": "No readable text is available for classification.",
+            "evidence": [],
+            "uncertain": True,
+            "model": ollama_model,
+        }
+
+    draft = call_ollama(
+        "document_classification_v1.txt",
+        {
+            "filename": filename,
+            "extracted_text": text[:12000],
+            "configured_document_types": configured_document_types,
+            "response_schema": ClassificationDraft.model_json_schema(),
+        },
+        ClassificationDraft,
+    )
+
+    if draft is None:
+        return {
+            "document_type": "unknown",
+            "explanation": "Document classification is unavailable; reviewer attention is required.",
+            "evidence": [],
+            "uncertain": True,
+            "model": ollama_model,
+        }
+
+    evidence = valid_evidence(draft.evidence, pages)
+    document_type = draft.document_type.strip()
+
+    if document_type not in configured_document_types:
+        document_type = "unknown"
+
+    uncertain = (
+        draft.uncertain
+        or extraction_status != "complete"
+        or document_type == "unknown"
+        or not evidence
+    )
+
+    return {
+        "document_type": document_type,
+        "explanation": draft.explanation,
+        "evidence": [item.model_dump() for item in evidence],
+        "uncertain": uncertain,
+        "model": ollama_model,
+    }
+
+
+def extract_document_fields(
+    filename: str,
+    document_type: str,
+    pages: list[dict],
+    extraction_status: str,
+) -> dict:
+    text = "\n".join(
+        f"Page {page['page_number']}: {page['text']}"
+        for page in pages
+    )
+
+    if not text.strip():
+        return {
+            "fields": {name: None for name in FIELD_NAMES},
+            "evidence": [],
+            "needs_review": list(FIELD_NAMES),
+            "explanation": "No readable text is available for field extraction.",
+            "uncertain": True,
+            "model": ollama_model,
+        }
+
+    requested_fields = FIELDS_BY_DOCUMENT_TYPE.get(
+        document_type,
+        FIELD_NAMES,
+    )
+
+    draft = call_ollama(
+        "field_extraction_v1.txt",
+        {
+            "filename": filename,
+            "document_type": document_type,
+            "extracted_text": text[:12000],
+            "requested_fields": list(requested_fields),
+            "response_schema": FieldExtractionDraft.model_json_schema(),
+        },
+        FieldExtractionDraft,
+    )
+
+    if draft is None:
+        return {
+            "fields": {name: None for name in FIELD_NAMES},
+            "evidence": [],
+            "needs_review": list(requested_fields),
+            "explanation": "Field extraction is unavailable; reviewer attention is required.",
+            "uncertain": True,
+            "model": ollama_model,
+        }
+
+    evidence = valid_evidence(draft.evidence, pages)
+    fields = draft.fields.model_dump()
+    evidence_by_field = {
+        item.field: item
+        for item in evidence
+        if item.field in requested_fields
+    }
+    needs_review = set(draft.needs_review)
+
+    for field_name in requested_fields:
+        value = fields[field_name]
+        evidence_item = evidence_by_field.get(field_name)
+
+        if value is None:
+            needs_review.add(field_name)
+            continue
+
+        if (
+            evidence_item is None
+            or value.strip().casefold()
+            not in evidence_item.quote.casefold()
+        ):
+            fields[field_name] = None
+            needs_review.add(field_name)
+
+    uncertain = (
+        draft.uncertain
+        or extraction_status != "complete"
+        or bool(needs_review)
+    )
+
+    return {
+        "fields": fields,
+        "evidence": [item.model_dump() for item in evidence],
+        "needs_review": sorted(needs_review),
+        "explanation": draft.explanation,
+        "uncertain": uncertain,
+        "model": ollama_model,
+    }
+
+
 @router.post("", status_code=201)
 async def upload_document(
     application_id: Annotated[str, Form()],
@@ -141,8 +432,11 @@ async def upload_document(
 ):
     try:
         application_object_id = ObjectId(application_id)
-    except InvalidId:
-        raise HTTPException(status_code=404, detail="Application not found")
+    except InvalidId as exc:
+        raise HTTPException(
+            status_code=404,
+            detail="Application not found",
+        ) from exc
 
     application = applications.find_one(
         {
@@ -177,12 +471,22 @@ async def upload_document(
         )
 
     extracted_pages, extraction_status = extract_pdf_pages(content)
+    classification = classify_document(
+        original_filename,
+        extracted_pages,
+        extraction_status,
+    )
+    field_extraction = extract_document_fields(
+        original_filename,
+        classification["document_type"],
+        extracted_pages,
+        extraction_status,
+    )
 
     upload_directory.mkdir(parents=True, exist_ok=True)
     stored_filename = f"{uuid4().hex}.pdf"
     stored_path = upload_directory / stored_filename
     stored_path.write_bytes(content)
-
     uploaded_at = datetime.now(UTC)
 
     try:
@@ -197,7 +501,13 @@ async def upload_document(
                 "uploaded_at": uploaded_at,
                 "extracted_pages": extracted_pages,
                 "extraction_status": extraction_status,
-                "manual_review_required": extraction_status != "complete",
+                "manual_review_required": (
+                    extraction_status != "complete"
+                    or classification["uncertain"]
+                    or field_extraction["uncertain"]
+                ),
+                "document_classification": classification,
+                "field_extraction": field_extraction,
             }
         )
     except Exception:
@@ -214,6 +524,8 @@ async def upload_document(
             "filename": original_filename,
             "size_bytes": len(content),
             "extraction_status": extraction_status,
+            "classification_uncertain": classification["uncertain"],
+            "field_extraction_uncertain": field_extraction["uncertain"],
         },
     )
 
@@ -224,8 +536,14 @@ async def upload_document(
         "size_bytes": len(content),
         "uploaded_at": uploaded_at.isoformat(),
         "extraction_status": extraction_status,
-        "manual_review_required": extraction_status != "complete",
+        "manual_review_required": (
+            extraction_status != "complete"
+            or classification["uncertain"]
+            or field_extraction["uncertain"]
+        ),
         "extracted_pages_count": len(extracted_pages),
+        "document_classification": classification,
+        "field_extraction": field_extraction,
     }
 
 
@@ -236,8 +554,8 @@ def view_document_file(
 ):
     try:
         object_id = ObjectId(document_id)
-    except InvalidId:
-        raise HTTPException(status_code=404, detail="Document not found")
+    except InvalidId as exc:
+        raise HTTPException(status_code=404, detail="Document not found") from exc
 
     document = documents.find_one({"_id": object_id})
     if not document:
