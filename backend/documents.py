@@ -10,15 +10,16 @@ from pathlib import Path
 from typing import Annotated
 from uuid import uuid4
 
-from audit import record_audit_event
-from auth import require_role, users
 from bson import ObjectId
 from bson.errors import InvalidId
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
-from prompt_loader import load_prompt
 from pydantic import BaseModel, Field, ValidationError
 from pypdf import PdfReader
+
+from audit import record_audit_event
+from auth import require_role, users
+from prompt_loader import load_prompt
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 documents = users.database["documents"]
