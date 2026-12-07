@@ -1,10 +1,9 @@
 from datetime import UTC, datetime
 from typing import Annotated
 
+from auth import require_role, users
 from fastapi import APIRouter, Depends, Query
 from pymongo import DESCENDING
-
-from auth import require_role, users
 
 router = APIRouter(prefix="/admin/audit", tags=["audit history"])
 audit_events = users.database["audit_events"]

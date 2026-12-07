@@ -10,16 +10,15 @@ from pathlib import Path
 from typing import Annotated
 from uuid import uuid4
 
+from audit import record_audit_event
+from auth import require_role, users
 from bson import ObjectId
 from bson.errors import InvalidId
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
+from prompt_loader import load_prompt
 from pydantic import BaseModel, Field, ValidationError
 from pypdf import PdfReader
-
-from audit import record_audit_event
-from auth import require_role, users
-from prompt_loader import load_prompt
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 documents = users.database["documents"]
@@ -243,6 +242,7 @@ def call_ollama(prompt_name: str, payload: dict, response_model):
     try:
         with urllib.request.urlopen(request, timeout=180) as response:
             result = json.loads(response.read().decode("utf-8"))
+
         return response_model.model_validate_json(result["message"]["content"])
     except (
         TimeoutError,
@@ -258,20 +258,59 @@ def valid_evidence(
     evidence: list[EvidenceQuote],
     pages: list[dict],
 ) -> list[EvidenceQuote]:
-    """Keep only quotes that occur verbatim on the cited page."""
-    page_text = {
-        page["page_number"]: page["text"]
-        for page in pages
-    }
+    """Keep verbatim quotes and infer a page only when the match is unique."""
+    valid = []
 
-    return [
-        item
-        for item in evidence
-        if item.page_number in page_text
-        and item.quote.strip()
-        and item.quote.strip().casefold()
-        in page_text[item.page_number].casefold()
-    ]
+    for item in evidence:
+        quote = item.quote.strip()
+        if not quote:
+            continue
+
+        candidates = pages
+        if item.page_number is not None:
+            candidates = [
+                page
+                for page in pages
+                if page["page_number"] == item.page_number
+            ]
+
+        matches = [
+            page
+            for page in candidates
+            if quote.casefold() in page["text"].casefold()
+        ]
+
+        if len(matches) == 1:
+            valid.append(
+                item.model_copy(
+                    update={
+                        "page_number": matches[0]["page_number"],
+                        "quote": quote,
+                    }
+                )
+            )
+
+    return valid
+
+
+def find_source_quote(value: str, page: dict) -> str | None:
+    """Find a source excerpt while allowing PDF line breaks between words."""
+    normalized_value = " ".join(value.casefold().split())
+    if not normalized_value:
+        return None
+
+    lines = page["text"].splitlines()
+
+    # Try short consecutive line groups so wrapped PDF text can still match.
+    for start in range(len(lines)):
+        for end in range(start, min(start + 5, len(lines))):
+            quote = "\n".join(lines[start : end + 1]).strip()
+            normalized_quote = " ".join(quote.casefold().split())
+
+            if len(quote) <= 250 and normalized_value in normalized_quote:
+                return quote
+
+    return None
 
 
 def classify_document(
@@ -307,7 +346,9 @@ def classify_document(
     if draft is None:
         return {
             "document_type": "unknown",
-            "explanation": "Document classification is unavailable; reviewer attention is required.",
+            "explanation": (
+                "Document classification is unavailable; reviewer attention is required."
+            ),
             "evidence": [],
             "uncertain": True,
             "model": ollama_model,
@@ -350,6 +391,8 @@ def extract_document_fields(
         return {
             "fields": {name: None for name in FIELD_NAMES},
             "evidence": [],
+            "model_evidence_count": 0,
+            "verified_evidence_count": 0,
             "needs_review": list(FIELD_NAMES),
             "explanation": "No readable text is available for field extraction.",
             "uncertain": True,
@@ -377,37 +420,55 @@ def extract_document_fields(
         return {
             "fields": {name: None for name in FIELD_NAMES},
             "evidence": [],
+            "model_evidence_count": 0,
+            "verified_evidence_count": 0,
             "needs_review": list(requested_fields),
-            "explanation": "Field extraction is unavailable; reviewer attention is required.",
+            "explanation": (
+                "Field extraction is unavailable; reviewer attention is required."
+            ),
             "uncertain": True,
             "model": ollama_model,
         }
 
-    evidence = valid_evidence(draft.evidence, pages)
-    fields = draft.fields.model_dump()
     evidence_by_field = {
         item.field: item
-        for item in evidence
+        for item in valid_evidence(draft.evidence, pages)
         if item.field in requested_fields
     }
+    fields = draft.fields.model_dump()
     needs_review = set(draft.needs_review)
 
     for field_name in requested_fields:
         value = fields[field_name]
         evidence_item = evidence_by_field.get(field_name)
 
-        if value is None:
+        # If Ollama omitted a quote, find the value in the extracted PDF text.
+        if value is not None and evidence_item is None:
+            for page in pages:
+                quote = find_source_quote(value, page)
+                if quote is not None:
+                    evidence_by_field[field_name] = EvidenceQuote(
+                        field=field_name,
+                        page_number=page["page_number"],
+                        quote=quote,
+                    )
+                    evidence_item = evidence_by_field[field_name]
+                    break
+
+        if value is None or field_name in needs_review:
+            fields[field_name] = None
             needs_review.add(field_name)
             continue
 
         if (
             evidence_item is None
-            or value.strip().casefold()
-            not in evidence_item.quote.casefold()
+            or " ".join(value.casefold().split())
+            not in " ".join(evidence_item.quote.casefold().split())
         ):
             fields[field_name] = None
             needs_review.add(field_name)
 
+    evidence = list(evidence_by_field.values())
     uncertain = (
         draft.uncertain
         or extraction_status != "complete"
@@ -417,6 +478,8 @@ def extract_document_fields(
     return {
         "fields": fields,
         "evidence": [item.model_dump() for item in evidence],
+        "model_evidence_count": len(draft.evidence),
+        "verified_evidence_count": len(evidence),
         "needs_review": sorted(needs_review),
         "explanation": draft.explanation,
         "uncertain": uncertain,

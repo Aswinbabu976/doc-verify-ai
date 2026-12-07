@@ -9,6 +9,7 @@
       "file": "valid.txt",
       "pdf_file": "valid.pdf",
       "label": "valid",
+      "expected_document_type": "academic_transcript",
       "expected_fields": {
         "student_name": "Riley Example",
         "institution": "Example University",
@@ -23,6 +24,7 @@
       "file": "invalid.txt",
       "pdf_file": "invalid.pdf",
       "label": "invalid",
+      "expected_document_type": "academic_transcript",
       "expected_fields": {
         "student_name": "Morgan Sample",
         "institution": "Northstar Demo College",
@@ -39,11 +41,12 @@
       "file": "expired.txt",
       "pdf_file": "expired.pdf",
       "label": "expired",
+      "expected_document_type": "language_test_result",
       "expected_fields": {
         "student_name": "Taylor Fiction",
         "test_name": "Demo English Assessment",
         "test_date": "2023-08-15",
-        "score": 82,
+        "score": "82 out of 100",
         "valid_through": "2025-08-15"
       },
       "expected_findings": [
@@ -55,6 +58,7 @@
       "file": "inconsistent.txt",
       "pdf_file": "inconsistent.pdf",
       "label": "inconsistent",
+      "expected_document_type": "academic_transcript",
       "expected_fields": {
         "student_name": "Casey Demo",
         "institution": "Fictional Institute of Technology",
@@ -73,6 +77,7 @@
       "file": "manipulated.txt",
       "pdf_file": "manipulated.pdf",
       "label": "manipulated",
+      "expected_document_type": "academic_transcript",
       "expected_fields": {
         "student_name": "Jordan Test",
         "institution": "Example University",
