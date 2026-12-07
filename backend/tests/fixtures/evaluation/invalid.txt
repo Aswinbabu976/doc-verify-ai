@@ -1,0 +1,7 @@
+SYNTHETIC EVALUATION DOCUMENT — FICTIONAL TEST DATA
+Document type: Academic transcript
+Student name: Morgan Sample
+Institution: Northstar Demo College
+Award status: In progress
+Expected completion date: 2027-05-31
+Note: Program field intentionally omitted for the invalid-field test.
