@@ -1,0 +1,8 @@
+SYNTHETIC EVALUATION DOCUMENT — FICTIONAL TEST DATA
+Document type: Language test result
+Student name: Taylor Fiction
+Test name: Demo English Assessment
+Test date: 2023-08-15
+Score: 82 out of 100
+Valid through: 2025-08-15
+Evaluation date: 2026-12-01

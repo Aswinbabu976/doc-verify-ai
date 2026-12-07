@@ -1,0 +1,9 @@
+SYNTHETIC EVALUATION DOCUMENT — FICTIONAL TEST DATA
+Document type: Academic transcript
+Student name: Casey Demo
+Institution: Fictional Institute of Technology
+Program: Sample Data Program
+Award status: Completed
+Completion date: 2025-06-30
+Registrar summary completion date: 2025-07-30
+Note: Conflicting dates are intentional for the inconsistency test.

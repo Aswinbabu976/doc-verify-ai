@@ -1,0 +1,8 @@
+SYNTHETIC EVALUATION DOCUMENT — FICTIONAL TEST DATA
+Document type: Academic transcript
+Student name: Riley Example
+Institution: Example University
+Program: Sample Computing Program
+Award status: Completed
+Completion date: 2025-06-30
+Document status: Current
