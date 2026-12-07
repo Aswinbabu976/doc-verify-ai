@@ -49,6 +49,37 @@ class ReportDraft(BaseModel):
     )
 
 
+def calculate_confidence_score(
+    checks: list[ReportCheck],
+    document_evidence: list[dict],
+) -> int:
+    """Estimate evidence support; this is not a calibrated probability."""
+    if not checks:
+        return 0
+
+    scores = []
+    for check in checks:
+        has_document_quote = bool(check.document_evidence)
+        has_reference_citation = bool(check.reference_citations)
+
+        if check.result == "uncertain":
+            score = 0.25
+        elif has_document_quote and has_reference_citation:
+            score = 1.0
+        elif has_document_quote or has_reference_citation:
+            score = 0.7
+        else:
+            score = 0.0
+        scores.append(score)
+
+    estimate = round(sum(scores) / len(scores) * 100)
+    if any(
+        document.get("extraction_status") != "complete"
+        for document in document_evidence
+    ):
+        estimate = min(estimate, 50)
+    return estimate
+
 def get_rule_details(rule_snapshot: list[dict]) -> list[dict]:
     """Load the exact saved rule versions attached to this application."""
     result = []
@@ -359,6 +390,7 @@ def create_verification_report(
                     "document quote. A human reviewer must assess the evidence."
                 )
 
+    confidence_score = calculate_confidence_score(draft.checks, document_evidence)
     generated_at = datetime.now(UTC)
     report = {
         "application_id": object_id,
@@ -366,6 +398,8 @@ def create_verification_report(
         "summary": draft.summary,
         "checks": [check.model_dump() for check in draft.checks],
         "limitations": draft.limitations,
+        "confidence_score": confidence_score,
+        "confidence_method": "evidence_heuristic_v1",
         "rule_versions": rule_snapshot,
         "citations": citations,
         "model": ollama_model,

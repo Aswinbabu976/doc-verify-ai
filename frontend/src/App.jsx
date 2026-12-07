@@ -1076,6 +1076,13 @@ function App() {
                           <strong>AI recommendation:</strong>{" "}
                           {verificationReports[application.id].recommendation}
                         </p>
+                        <p>
+                          <strong>Evidence confidence estimate:</strong>{" "}
+                          {typeof verificationReports[application.id]
+                            .confidence_score === "number"
+                            ? `${verificationReports[application.id].confidence_score}%`
+                            : "Not available"}
+                        </p>
 
                         <p>{verificationReports[application.id].summary}</p>
 
