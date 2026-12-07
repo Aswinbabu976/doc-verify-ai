@@ -6,15 +6,14 @@ import urllib.request
 from datetime import UTC, datetime
 from typing import Annotated, Literal
 
+from audit import record_audit_event
+from auth import require_role, users
 from bson import ObjectId
 from bson.errors import InvalidId
 from fastapi import APIRouter, Depends, HTTPException
+from prompt_loader import load_prompt
 from pydantic import BaseModel, Field, ValidationError
 from pymongo import ASCENDING, DESCENDING
-
-from audit import record_audit_event
-from auth import require_role, users
-from prompt_loader import load_prompt
 from reference_sources import search_reference_chunks
 from verification_rules import get_active_rule_snapshot
 

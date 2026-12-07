@@ -2,13 +2,12 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
-import jwt
-from bson import ObjectId
-from fastapi.testclient import TestClient
-
 import auth as auth_module
 import documents as documents_module
+import jwt
 from auth import jwt_secret
+from bson import ObjectId
+from fastapi.testclient import TestClient
 from main import app
 
 client = TestClient(app)

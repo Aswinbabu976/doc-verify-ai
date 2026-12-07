@@ -5,14 +5,14 @@ import urllib.request
 from datetime import UTC, datetime
 from typing import Annotated, Literal
 
-from bson import ObjectId
-from bson.errors import InvalidId
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field, ValidationError
-
 from audit import record_audit_event
 from auth import require_role, users
+from bson import ObjectId
+from bson.errors import InvalidId
+from document_findings import analyze_document_findings
+from fastapi import APIRouter, Depends, HTTPException
 from prompt_loader import load_prompt
+from pydantic import BaseModel, Field, ValidationError
 from reference_sources import search_reference_chunks
 
 router = APIRouter(prefix="/applications", tags=["verification reports"])
@@ -79,6 +79,7 @@ def calculate_confidence_score(
     ):
         estimate = min(estimate, 50)
     return estimate
+
 
 def get_rule_details(rule_snapshot: list[dict]) -> list[dict]:
     """Load the exact saved rule versions attached to this application."""
@@ -239,6 +240,12 @@ def create_verification_report(
             }
         )
 
+    generated_at = datetime.now(UTC)
+    findings = analyze_document_findings(
+        document_evidence,
+        generated_at.date(),
+    )
+
     search_query = " ".join(
         [rule.get("description", "") for rule in rule_details]
         + [item["text"][:1500] for item in document_evidence]
@@ -390,13 +397,21 @@ def create_verification_report(
                     "document quote. A human reviewer must assess the evidence."
                 )
 
+    if findings:
+        finding_codes = ", ".join(finding["code"] for finding in findings)
+        draft.recommendation = "needs_review"
+        draft.summary = (
+            f"Automated document checks require human review: {finding_codes}. "
+            "A reviewer must assess the supporting evidence."
+        )
+
     confidence_score = calculate_confidence_score(draft.checks, document_evidence)
-    generated_at = datetime.now(UTC)
     report = {
         "application_id": object_id,
         "recommendation": draft.recommendation,
         "summary": draft.summary,
         "checks": [check.model_dump() for check in draft.checks],
+        "findings": findings,
         "limitations": draft.limitations,
         "confidence_score": confidence_score,
         "confidence_method": "evidence_heuristic_v1",
@@ -419,6 +434,7 @@ def create_verification_report(
         details={
             "report_id": str(result.inserted_id),
             "recommendation": draft.recommendation,
+            "finding_codes": [finding["code"] for finding in findings],
             "model": ollama_model,
         },
     )
