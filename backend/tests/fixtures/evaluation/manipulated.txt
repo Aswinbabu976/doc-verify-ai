@@ -1,0 +1,9 @@
+SYNTHETIC EVALUATION DOCUMENT — FICTIONAL TEST DATA
+Document type: Academic transcript
+Student name: Jordan Test
+Institution: Example University
+Program: Sample Engineering Program
+Award status: Completed
+Award status (duplicate field): Not awarded
+Completion date: 2025-06-30
+Test marker: SIMULATED ALTERATION WARNING — synthetic evaluation fixture only.

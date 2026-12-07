@@ -1,0 +1,72 @@
+{
+  "dataset_id": "DOCVERIFY-SYNTHETIC-EVAL-001",
+  "dataset_version": "1.0",
+  "synthetic_only": true,
+  "evaluation_date": "2026-12-01",
+  "cases": [
+    {
+      "case_id": "valid-001",
+      "file": "valid.txt",
+      "label": "valid",
+      "expected_fields": {
+        "student_name": "Riley Example",
+        "institution": "Example University",
+        "program": "Sample Computing Program",
+        "award_status": "Completed",
+        "completion_date": "2025-06-30"
+      },
+      "expected_findings": []
+    },
+    {
+      "case_id": "invalid-001",
+      "file": "invalid.txt",
+      "label": "invalid",
+      "expected_fields": {
+        "student_name": "Morgan Sample",
+        "institution": "Northstar Demo College",
+        "program": null,
+        "award_status": "In progress",
+        "expected_completion_date": "2027-05-31"
+      },
+      "expected_findings": ["missing_program"]
+    },
+    {
+      "case_id": "expired-001",
+      "file": "expired.txt",
+      "label": "expired",
+      "expected_fields": {
+        "student_name": "Taylor Fiction",
+        "test_name": "Demo English Assessment",
+        "test_date": "2023-08-15",
+        "score": 82,
+        "valid_through": "2025-08-15"
+      },
+      "expected_findings": ["expired_on_evaluation_date"]
+    },
+    {
+      "case_id": "inconsistent-001",
+      "file": "inconsistent.txt",
+      "label": "inconsistent",
+      "expected_fields": {
+        "student_name": "Casey Demo",
+        "institution": "Fictional Institute of Technology",
+        "program": "Sample Data Program",
+        "completion_dates": ["2025-06-30", "2025-07-30"]
+      },
+      "expected_findings": ["conflicting_completion_dates"]
+    },
+    {
+      "case_id": "manipulated-001",
+      "file": "manipulated.txt",
+      "label": "manipulated",
+      "expected_fields": {
+        "student_name": "Jordan Test",
+        "institution": "Example University",
+        "program": "Sample Engineering Program",
+        "award_status_values": ["Completed", "Not awarded"]
+      },
+      "expected_findings": ["conflicting_award_status", "simulated_alteration_warning"],
+      "review_expectation": "needs_review"
+    }
+  ]
+}
