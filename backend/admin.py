@@ -1,14 +1,13 @@
 from datetime import UTC, datetime
 from typing import Annotated, Literal
 
+from audit import record_audit_event
+from auth import require_role, users
 from bson import ObjectId
 from bson.errors import InvalidId
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from pymongo import ASCENDING
-
-from audit import record_audit_event
-from auth import require_role, users
 
 router = APIRouter(prefix="/admin", tags=["administration"])
 
