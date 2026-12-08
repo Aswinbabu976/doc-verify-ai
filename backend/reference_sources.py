@@ -4,11 +4,12 @@ from pathlib import Path
 from typing import Annotated
 from uuid import NAMESPACE_URL, uuid5
 
-from audit import record_audit_event
-from auth import require_role
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from qdrant_client import QdrantClient, models
+
+from audit import record_audit_event
+from auth import require_role
 
 router = APIRouter(
     prefix="/reference-sources",
