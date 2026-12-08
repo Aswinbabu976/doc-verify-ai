@@ -5,14 +5,15 @@ import urllib.request
 from datetime import UTC, datetime
 from typing import Annotated, Literal
 
-from audit import record_audit_event
-from auth import require_role, users
 from bson import ObjectId
 from bson.errors import InvalidId
-from document_findings import analyze_document_findings
 from fastapi import APIRouter, Depends, HTTPException
-from prompt_loader import load_prompt
 from pydantic import BaseModel, Field, ValidationError
+
+from audit import record_audit_event
+from auth import require_role, users
+from document_findings import analyze_document_findings
+from prompt_loader import load_prompt
 from reference_sources import search_reference_chunks
 
 router = APIRouter(prefix="/applications", tags=["verification reports"])
