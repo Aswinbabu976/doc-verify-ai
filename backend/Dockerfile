@@ -15,7 +15,7 @@ COPY main.py auth.py documents.py applications.py admin.py verification_rules.py
 COPY reference_materials ./reference_materials
 COPY prompt_loader.py ./
 COPY prompts ./prompts
-COPY evaluate_dataset.py ./
+COPY evaluate_dataset.py evaluate_retrieval.py ./
 COPY tests/fixtures/evaluation ./tests/fixtures/evaluation
 
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
