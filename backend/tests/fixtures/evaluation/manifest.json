@@ -93,5 +93,37 @@
       ],
       "review_expectation": "needs_review"
     }
+  ],
+  "retrieval_cases": [
+    {
+      "query": "What fields may appear on the synthetic sample transcript?",
+      "expected_source_ids": [
+        "DEMO-TEMPLATE-001"
+      ]
+    },
+    {
+      "query": "What fictional institution names and aliases are in the demo reference?",
+      "expected_source_ids": [
+        "DEMO-INSTITUTIONS-001"
+      ]
+    },
+    {
+      "query": "What grade conversion scale is in the synthetic demo table?",
+      "expected_source_ids": [
+        "DEMO-GRADES-001"
+      ]
+    },
+    {
+      "query": "What sample language score does the fictional program require?",
+      "expected_source_ids": [
+        "DEMO-LANGUAGE-001"
+      ]
+    },
+    {
+      "query": "According to the demo policy, what should a reviewer do if a required detail is missing?",
+      "expected_source_ids": [
+        "DEMO-POLICY-001"
+      ]
+    }
   ]
 }
