@@ -1,9 +1,19 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
-export default function DocumentUpload({ applicationId }) {
+export default function DocumentUpload({ applications = [] }) {
+  const [applicationId, setApplicationId] = useState("");
   const [file, setFile] = useState(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const formRef = useRef(null);
+
+  useEffect(() => {
+    if (
+      !applications.some((application) => application.id === applicationId)
+    ) {
+      setApplicationId(applications[0]?.id || "");
+    }
+  }, [applications, applicationId]);
 
   async function handleUpload(event) {
     event.preventDefault();
@@ -11,7 +21,7 @@ export default function DocumentUpload({ applicationId }) {
     setError("");
 
     if (!applicationId) {
-      setError("Create or select an application before uploading.");
+      setError("Select an application before uploading.");
       return;
     }
 
@@ -51,7 +61,7 @@ export default function DocumentUpload({ applicationId }) {
 
       setMessage(`Uploaded ${data.filename} successfully.`);
       setFile(null);
-      event.target.reset();
+      formRef.current?.reset();
     } catch {
       setError("Could not reach the backend. Check that Docker is running.");
     }
@@ -59,20 +69,44 @@ export default function DocumentUpload({ applicationId }) {
 
   return (
     <section style={{ marginTop: "16px" }}>
-      <h3>Upload a document to this application</h3>
-      <form onSubmit={handleUpload}>
-        <label htmlFor={`document-file-${applicationId}`}>
-          PDF file (maximum 10 MB)
-        </label>
+      <h3>Upload a document</h3>
+
+      <form ref={formRef} onSubmit={handleUpload}>
+        <label htmlFor="application-select">Application</label>
+        <select
+          id="application-select"
+          value={applicationId}
+          onChange={(event) => setApplicationId(event.target.value)}
+          required
+          disabled={applications.length === 0}
+        >
+          {applications.length === 0 ? (
+            <option value="">Create an application first</option>
+          ) : (
+            applications.map((application) => (
+              <option key={application.id} value={application.id}>
+                {`Application created ${new Date(
+                  application.created_at
+                ).toLocaleString()} — ${application.status}`}
+              </option>
+            ))
+          )}
+        </select>
+
+        <label htmlFor="document-file">PDF file (maximum 10 MB)</label>
         <input
-          id={`document-file-${applicationId}`}
+          id="document-file"
           type="file"
           accept=".pdf,application/pdf"
           onChange={(event) => setFile(event.target.files[0] || null)}
           required
         />
-        <button type="submit">Upload PDF</button>
+
+        <button type="submit" disabled={applications.length === 0}>
+          Upload PDF
+        </button>
       </form>
+
       {message && <p className="message">{message}</p>}
       {error && <p className="error">{error}</p>}
     </section>

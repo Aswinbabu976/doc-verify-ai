@@ -30,6 +30,10 @@ function App() {
   const [reviewQueueLoaded, setReviewQueueLoaded] = useState(false);
   const [documentsByApplication, setDocumentsByApplication] = useState({});
   const [documentsErrors, setDocumentsErrors] = useState({});
+  const [documentAnalysisById, setDocumentAnalysisById] = useState({});
+  const [documentAnalysisErrors, setDocumentAnalysisErrors] = useState({});
+  const [loadingDocumentAnalysisFor, setLoadingDocumentAnalysisFor] =
+    useState(null);
   const [verificationReports, setVerificationReports] = useState({});
   const [verificationReportErrors, setVerificationReportErrors] = useState({});
   const [generatingReportFor, setGeneratingReportFor] = useState(null);
@@ -104,6 +108,9 @@ function App() {
 
       setDocumentsByApplication({});
       setDocumentsErrors({});
+      setDocumentAnalysisById({});
+      setDocumentAnalysisErrors({});
+      setLoadingDocumentAnalysisFor(null);
       setVerificationReports({});
       setVerificationReportErrors({});
       setGeneratingReportFor(null);
@@ -215,6 +222,9 @@ function App() {
       setReviewQueueLoaded(true);
       setDocumentsByApplication({});
       setDocumentsErrors({});
+      setDocumentAnalysisById({});
+      setDocumentAnalysisErrors({});
+      setLoadingDocumentAnalysisFor(null);
       setVerificationReports({});
       setVerificationReportErrors({});
       setGeneratingReportFor(null);
@@ -262,6 +272,54 @@ function App() {
         ...current,
         [applicationId]: "Could not reach the backend.",
       }));
+    }
+  }
+
+  async function loadDocumentAnalysis(documentId) {
+    setDocumentAnalysisErrors((current) => ({
+      ...current,
+      [documentId]: "",
+    }));
+
+    const token = localStorage.getItem("access_token");
+    if (!token) {
+      setDocumentAnalysisErrors((current) => ({
+        ...current,
+        [documentId]: "Please sign in again to view extracted text.",
+      }));
+      return;
+    }
+
+    setLoadingDocumentAnalysisFor(documentId);
+    try {
+      const response = await fetch(
+        `${API_URL}/documents/${documentId}/analysis`,
+        {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+        },
+      );
+      const data = await response.json();
+
+      if (!response.ok) {
+        setDocumentAnalysisErrors((current) => ({
+          ...current,
+          [documentId]: data.detail || "Could not load extracted document text.",
+        }));
+        return;
+      }
+
+      setDocumentAnalysisById((current) => ({
+        ...current,
+        [documentId]: data,
+      }));
+    } catch {
+      setDocumentAnalysisErrors((current) => ({
+        ...current,
+        [documentId]: "Could not reach the backend.",
+      }));
+    } finally {
+      setLoadingDocumentAnalysisFor(null);
     }
   }
 
@@ -885,6 +943,8 @@ function App() {
                     <p className="message">{applicationsMessage}</p>
                   )}
 
+                  <DocumentUpload applications={applications} />
+
                   {applicationsLoaded && applications.length === 0 && (
                     <p>You do not have any applications yet.</p>
                   )}
@@ -944,7 +1004,7 @@ function App() {
                           <strong>Created:</strong>{" "}
                           {new Date(application.created_at).toLocaleString()}
 
-                          <DocumentUpload applicationId={application.id} />
+
                         </li>
                       ))}
                     </ul>
@@ -1044,6 +1104,148 @@ function App() {
                               >
                                 Preview PDF
                               </button>
+                              <button
+                                type="button"
+                                onClick={() => loadDocumentAnalysis(document.id)}
+                                disabled={loadingDocumentAnalysisFor === document.id}
+                              >
+                                {loadingDocumentAnalysisFor === document.id
+                                  ? "Loading extracted text..."
+                                  : "Read PDF with AI"}
+                              </button>
+                              {documentAnalysisErrors[document.id] && (
+                                <p className="error">
+                                  {documentAnalysisErrors[document.id]}
+                                </p>
+                              )}
+                              {documentAnalysisById[document.id] && (
+                                <section className="request-details">
+                                  <h4>What the app read from this PDF</h4>
+                                  <p>
+                                    <strong>Text extraction:</strong>{" "}
+                                    {documentAnalysisById[document.id].extraction_status}
+                                    {" — "}
+                                    {documentAnalysisById[document.id].pages_with_text} page(s) with text
+                                  </p>
+                                  <p>
+                                    <strong>AI summary:</strong>{" "}
+                                    {documentAnalysisById[document.id].summary}
+                                  </p>
+                                  {documentAnalysisById[document.id]
+                                    .summary_uncertain && (
+                                    <p>
+                                      The summary may be incomplete. Check the
+                                      extracted pages and quotes before relying
+                                      on it.
+                                    </p>
+                                  )}
+                                  {documentAnalysisById[document.id]
+                                    .summary_input_truncated && (
+                                    <p>
+                                      The AI summary used only the first 30,000
+                                      extracted characters. The full extracted
+                                      text is available below.
+                                    </p>
+                                  )}
+                                  {documentAnalysisById[document.id]
+                                    .summary_points?.length > 0 && (
+                                    <div>
+                                      <strong>Summary evidence:</strong>
+                                      <ul>
+                                        {documentAnalysisById[document.id]
+                                          .summary_points.map((item, pointIndex) => (
+                                            <li key={pointIndex}>
+                                              {item.point} — page {item.page_number}: “{item.quote}”
+                                            </li>
+                                          ))}
+                                      </ul>
+                                    </div>
+                                  )}
+                                  <p>
+                                    <strong>Detected document type:</strong>{" "}
+                                    {documentAnalysisById[document.id]
+                                      .document_classification?.document_type || "unknown"}
+                                  </p>
+                                  {documentAnalysisById[document.id]
+                                    .document_classification?.explanation && (
+                                    <p>
+                                      {documentAnalysisById[document.id]
+                                        .document_classification.explanation}
+                                    </p>
+                                  )}
+                                  {documentAnalysisById[document.id]
+                                    .document_classification?.evidence?.length > 0 && (
+                                    <div>
+                                      <strong>Classification evidence:</strong>
+                                      <ul>
+                                        {documentAnalysisById[document.id]
+                                          .document_classification.evidence.map(
+                                            (item, evidenceIndex) => (
+                                              <li key={evidenceIndex}>
+                                                Page {item.page_number || "?"}: “{item.quote}”
+                                              </li>
+                                            ),
+                                          )}
+                                      </ul>
+                                    </div>
+                                  )}
+                                  <div>
+                                    <strong>Extracted fields:</strong>
+                                    {Object.entries(
+                                      documentAnalysisById[document.id]
+                                        .field_extraction?.fields || {},
+                                    ).some(([, value]) => value !== null && value !== "") ? (
+                                      <ul>
+                                        {Object.entries(
+                                          documentAnalysisById[document.id]
+                                            .field_extraction.fields,
+                                        )
+                                          .filter(([, value]) => value !== null && value !== "")
+                                          .map(([field, value]) => (
+                                            <li key={field}>
+                                              <strong>{field.replaceAll("_", " ")}:</strong>{" "}
+                                              {value}
+                                            </li>
+                                          ))}
+                                      </ul>
+                                    ) : (
+                                      <p>No configured fields were extracted for this document type.</p>
+                                    )}
+                                  </div>
+                                  {documentAnalysisById[document.id]
+                                    .field_extraction?.evidence?.length > 0 && (
+                                    <div>
+                                      <strong>Field evidence:</strong>
+                                      <ul>
+                                        {documentAnalysisById[document.id]
+                                          .field_extraction.evidence.map(
+                                            (item, evidenceIndex) => (
+                                              <li key={evidenceIndex}>
+                                                {item.field?.replaceAll("_", " ") || "Field"} — page {item.page_number || "?"}: “{item.quote}”
+                                              </li>
+                                            ),
+                                          )}
+                                      </ul>
+                                    </div>
+                                  )}
+                                  <details>
+                                    <summary>View all extracted PDF text</summary>
+                                    {documentAnalysisById[document.id].pages.map(
+                                      (page) => (
+                                        <div key={page.page_number}>
+                                          <h5>Page {page.page_number}</h5>
+                                          <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+                                            {page.text || "No text extracted from this page."}
+                                          </pre>
+                                        </div>
+                                      ),
+                                    )}
+                                    {documentAnalysisById[document.id].pages.length === 0 && (
+                                      <p>No text could be extracted. The PDF may be encrypted, damaged, or unreadable by OCR.</p>
+                                    )}
+                                  </details>
+                                </section>
+                              )}
                             </li>
                           ),
                         )}
@@ -1077,14 +1279,47 @@ function App() {
                           {verificationReports[application.id].recommendation}
                         </p>
                         <p>
-                          <strong>Evidence confidence estimate:</strong>{" "}
+                          <strong>{verificationReports[application.id].confidence_method === "document_quote_coverage_v1"
+                            ? "Evidence quote coverage"
+                            : "Evidence confidence estimate"}:</strong>{" "}
                           {typeof verificationReports[application.id]
                             .confidence_score === "number"
                             ? `${verificationReports[application.id].confidence_score}%`
                             : "Not available"}
                         </p>
 
+                        {verificationReports[application.id].confidence_method === "document_quote_coverage_v1" && (
+                          <p>Percentage of rule checks with a matching document quote. This does not measure authenticity or approval probability.</p>
+                        )}
                         <p>{verificationReports[application.id].summary}</p>
+
+                        {verificationReports[application.id]
+                          .document_assessments?.length > 0 && (
+                          <div>
+                            <strong>Documents considered:</strong>
+                            <ul>
+                              {verificationReports[
+                                application.id
+                              ].document_assessments.map((item, index) => (
+                                <li key={`${item.filename}-${index}`}>
+                                  <strong>{item.filename}</strong>
+                                  {" — "}
+                                  {item.document_type?.replaceAll("_", " ") || "unknown type"}
+                                  {" — text extraction: "}
+                                  {item.extraction_status}
+                                  {item.classification_explanation && (
+                                    <p>{item.classification_explanation}</p>
+                                  )}
+                                  {item.text_truncated && (
+                                    <p className="error">
+                                      Only part of this PDF was included in the verification report.
+                                    </p>
+                                  )}
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
 
                         {verificationReports[application.id].checks?.map(
                           (check, index) => (
@@ -1643,3 +1878,4 @@ function App() {
 }
 
 export default App;
+
