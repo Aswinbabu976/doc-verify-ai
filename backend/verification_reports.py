@@ -35,7 +35,7 @@ class ReportCheck(BaseModel):
     explanation: str = Field(min_length=1, max_length=500)
     document_evidence: list[Annotated[str, Field(max_length=250)]] = Field(
         default_factory=list,
-        max_length=2,
+        max_length=4,
     )
     reference_citations: list[int] = Field(default_factory=list, max_length=4)
 
@@ -54,32 +54,14 @@ def calculate_confidence_score(
     checks: list[ReportCheck],
     document_evidence: list[dict],
 ) -> int:
-    """Estimate evidence support; this is not a calibrated probability."""
+    """Percentage of checks with a validated document quote.
+
+    This measures quote coverage, not authenticity or the chance of approval.
+    """
     if not checks:
         return 0
-
-    scores = []
-    for check in checks:
-        has_document_quote = bool(check.document_evidence)
-        has_reference_citation = bool(check.reference_citations)
-
-        if check.result == "uncertain":
-            score = 0.25
-        elif has_document_quote and has_reference_citation:
-            score = 1.0
-        elif has_document_quote or has_reference_citation:
-            score = 0.7
-        else:
-            score = 0.0
-        scores.append(score)
-
-    estimate = round(sum(scores) / len(scores) * 100)
-    if any(
-        document.get("extraction_status") != "complete"
-        for document in document_evidence
-    ):
-        estimate = min(estimate, 50)
-    return estimate
+    supported = sum(bool(check.document_evidence) for check in checks)
+    return round(supported / len(checks) * 100)
 
 
 def get_rule_details(rule_snapshot: list[dict]) -> list[dict]:
@@ -104,6 +86,56 @@ def get_rule_details(rule_snapshot: list[dict]) -> list[dict]:
             )
 
     return result
+
+
+def expected_document_type(rule_key: str) -> str | None:
+    """Return the configured document type required by known rule families."""
+    normalized_key = rule_key.casefold().replace("_", "-")
+    if "transcript" in normalized_key:
+        return "academic_transcript"
+    if "language" in normalized_key and ("test" in normalized_key or "score" in normalized_key):
+        return "language_test_result"
+    return None
+
+
+def document_type_mismatch(
+    rule_details: list[dict],
+    document_evidence: list[dict],
+) -> tuple[list[dict], list[str]]:
+    """Find saved rules whose required document type is not present."""
+    mismatches = []
+    detected_types = sorted(
+        {
+            item.get("document_type", "unknown")
+            for item in document_evidence
+        }
+    )
+    for rule in rule_details:
+        required_type = expected_document_type(rule["rule_key"])
+        if required_type and not any(
+            item.get("document_type") == required_type
+            for item in document_evidence
+        ):
+            mismatches.append({**rule, "expected_document_type": required_type})
+    return mismatches, detected_types
+
+
+def allowed_demo_source_ids(rule_details: list[dict]) -> set[str]:
+    """Limit synthetic citations to demo sources that match the saved rules."""
+    rule_text = " ".join(
+        f"{rule.get('rule_key', '')} {rule.get('description', '')}"
+        for rule in rule_details
+    ).casefold()
+    allowed = set()
+    if "transcript" in rule_text:
+        allowed.update({"DEMO-POLICY-001", "DEMO-TEMPLATE-001"})
+    if "language" in rule_text or "test score" in rule_text:
+        allowed.add("DEMO-LANGUAGE-001")
+    if "grade" in rule_text:
+        allowed.add("DEMO-GRADES-001")
+    if "institution" in rule_text:
+        allowed.add("DEMO-INSTITUTIONS-001")
+    return allowed
 
 
 def find_transcript_evidence(document_evidence: list[dict]) -> list[str]:
@@ -226,10 +258,11 @@ def create_verification_report(
 
     for document in document_records:
         pages = document.get("extracted_pages", [])
-        text = "\n".join(
+        full_text = "\n".join(
             f"Page {page.get('page_number', '?')}: {page.get('text', '')}"
             for page in pages
         )
+        report_text_limit = 30_000
         document_evidence.append(
             {
                 "filename": document.get("original_filename", "unknown"),
@@ -237,20 +270,43 @@ def create_verification_report(
                 "manual_review_required": document.get(
                     "manual_review_required", True
                 ),
-                "text": text[:12000],
+                "document_type": (
+                    document.get("document_classification") or {}
+                ).get("document_type", "unknown"),
+                "classification_explanation": (
+                    document.get("document_classification") or {}
+                ).get("explanation", "No document type explanation is available."),
+                "text_truncated": len(full_text) > report_text_limit,
+                "text": full_text[:report_text_limit],
             }
         )
 
+    if not document_records:
+        raise HTTPException(
+            status_code=409,
+            detail="Upload a PDF before generating a verification report.",
+        )
+
     generated_at = datetime.now(UTC)
-    findings = analyze_document_findings(
+    mismatched_rules, detected_types = document_type_mismatch(
+        rule_details,
         document_evidence,
-        generated_at.date(),
+    )
+    has_rule_mismatch = bool(mismatched_rules)
+    findings = (
+        []
+        if has_rule_mismatch or any(
+            item["text_truncated"] for item in document_evidence
+        )
+        else analyze_document_findings(document_evidence, generated_at.date())
     )
 
-    search_query = " ".join(
-        [rule.get("description", "") for rule in rule_details]
-        + [item["text"][:1500] for item in document_evidence]
-    ).strip()
+    search_query = ""
+    if not has_rule_mismatch:
+        search_query = " ".join(
+            [rule.get("description", "") for rule in rule_details]
+            + [item["text"][:1500] for item in document_evidence]
+        ).strip()
 
     citations = []
     if search_query:
@@ -261,6 +317,31 @@ def create_verification_report(
                 status_code=503,
                 detail="Could not retrieve reference material from Qdrant.",
             ) from exc
+
+    extracted_text_for_synthetic_check = "\n".join(
+        item["text"] for item in document_evidence
+    ).casefold()
+    synthetic_document = any(
+        marker in extracted_text_for_synthetic_check
+        for marker in (
+            "synthetic evaluation document",
+            "synthetic demo document",
+            "not an official transcript",
+        )
+    )
+    if synthetic_document:
+        allowed_sources = allowed_demo_source_ids(rule_details)
+        citations = [
+            item
+            for item in citations
+            if (item.get("citation") or {}).get("source_id") in allowed_sources
+        ]
+    else:
+        citations = [
+            item
+            for item in citations
+            if not (item.get("citation") or {}).get("synthetic", False)
+        ]
 
     prompt_data = {
         "application_id": application_id,
@@ -274,6 +355,9 @@ def create_verification_report(
             }
             for index, citation in enumerate(citations)
         ],
+        "document_text_truncated": any(
+            item["text_truncated"] for item in document_evidence
+        ),
     }
 
     has_readable_text = any(
@@ -281,7 +365,54 @@ def create_verification_report(
         for item in document_evidence
     )
 
-    if not has_readable_text:
+    if has_rule_mismatch:
+        detected_label = ", ".join(
+            " ".join(part.capitalize() for part in item.split("_"))
+            for item in detected_types
+        ) or "unknown"
+        expected_label = ", ".join(
+            " ".join(part.capitalize() for part in item["expected_document_type"].split("_"))
+            for item in mismatched_rules
+        )
+        draft = ReportDraft(
+            recommendation="needs_review",
+            summary=(
+                f"The uploaded PDF appears to be {detected_label}, while this "
+                f"application rule expects {expected_label}. The rule check was "
+                "not applied to this document."
+            ),
+            checks=[
+                ReportCheck(
+                    rule_key=rule["rule_key"],
+                    rule_version=rule["version"],
+                    result="uncertain",
+                    explanation=(
+                        f"This rule expects an {rule['expected_document_type']} document. "
+                        f"The uploaded document type was classified as "
+                        f"{', '.join(detected_types) or 'unknown'}; no rule finding was made."
+                    ),
+                )
+                for rule in mismatched_rules
+            ]
+            + [
+                ReportCheck(
+                    rule_key=rule["rule_key"],
+                    rule_version=rule["version"],
+                    result="uncertain",
+                    explanation=(
+                        "The selected rule was not applied because the uploaded "
+                        "document type does not match the rule."
+                    ),
+                )
+                for rule in rule_details
+                if rule["rule_key"] not in {item["rule_key"] for item in mismatched_rules}
+            ],
+            limitations=[
+                "No verification result was produced for a document type that does not match the saved rule.",
+                "Synthetic demo references were excluded because they are not evidence from the uploaded PDF.",
+            ],
+        )
+    elif not has_readable_text:
         draft = ReportDraft(
             recommendation="needs_review",
             summary=(
@@ -347,6 +478,48 @@ def create_verification_report(
                 )
                 continue
 
+            if rule["rule_key"] == "transcript-required":
+                relevant_codes = {
+                    "conflicting_completion_dates",
+                    "conflicting_award_status",
+                    "simulated_alteration_warning",
+                }
+                relevant_findings = [
+                    finding
+                    for finding in findings
+                    if finding["code"] in relevant_codes
+                ]
+
+                if relevant_findings:
+                    quotes = []
+                    for finding in relevant_findings:
+                        for quote in finding.get("document_evidence", []):
+                            quote = quote.strip()
+                            if (
+                                quote
+                                and len(quote) <= 250
+                                and quote.casefold() in extracted_text
+                                and quote not in quotes
+                            ):
+                                quotes.append(quote)
+
+                    explanation = " ".join(
+                        finding["explanation"] for finding in relevant_findings
+                    )
+                    validated_checks.append(
+                        ReportCheck(
+                            rule_key=rule["rule_key"],
+                            rule_version=rule["version"],
+                            result="uncertain",
+                            explanation=(
+                                explanation
+                                + " A human reviewer must assess the evidence."
+                            )[:500],
+                            document_evidence=quotes[:4],
+                        )
+                    )
+                    continue
+
             valid_quotes = []
             if generated and generated.rule_version == rule["version"]:
                 valid_quotes = [
@@ -398,6 +571,27 @@ def create_verification_report(
                     "document quote. A human reviewer must assess the evidence."
                 )
 
+        if any(item["text_truncated"] for item in document_evidence):
+            draft.recommendation = "needs_review"
+            draft.summary = (
+                "The uploaded PDF is longer than the text processed for this report. "
+                "Review the extracted pages before relying on any automated result."
+            )
+            draft.limitations = (
+                draft.limitations
+                + [
+                    "Only the first 30,000 extracted characters per PDF were included in verification."
+                ]
+            )[:3]
+
+        if not citations and not synthetic_document:
+            draft.limitations = (
+                draft.limitations
+                + [
+                    "No approved non-synthetic reference source was available; synthetic demo sources were excluded."
+                ]
+            )[:3]
+
     if findings:
         finding_codes = ", ".join(finding["code"] for finding in findings)
         draft.recommendation = "needs_review"
@@ -415,9 +609,19 @@ def create_verification_report(
         "findings": findings,
         "limitations": draft.limitations,
         "confidence_score": confidence_score,
-        "confidence_method": "evidence_heuristic_v1",
+        "confidence_method": "document_quote_coverage_v1",
         "rule_versions": rule_snapshot,
         "citations": citations,
+        "document_assessments": [
+            {
+                "filename": item["filename"],
+                "extraction_status": item["extraction_status"],
+                "document_type": item["document_type"],
+                "classification_explanation": item["classification_explanation"],
+                "text_truncated": item["text_truncated"],
+            }
+            for item in document_evidence
+        ],
         "model": ollama_model,
         "generated_by": reviewer["email"],
         "generated_at": generated_at,
@@ -444,3 +648,5 @@ def create_verification_report(
     report["application_id"] = application_id
     report["generated_at"] = generated_at.isoformat()
     return report
+
+

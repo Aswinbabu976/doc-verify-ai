@@ -19,6 +19,7 @@ from pypdf import PdfReader
 
 from audit import record_audit_event
 from auth import require_role, users
+from document_findings import analyze_document_findings
 from prompt_loader import load_prompt
 
 router = APIRouter(prefix="/documents", tags=["documents"])
@@ -101,6 +102,17 @@ class FieldExtractionDraft(BaseModel):
     evidence: list[EvidenceQuote] = Field(default_factory=list, max_length=9)
     needs_review: list[str] = Field(default_factory=list, max_length=9)
     explanation: str = Field(min_length=1, max_length=500)
+    uncertain: bool = False
+
+
+class DocumentSummaryPoint(BaseModel):
+    point: str = Field(min_length=1, max_length=300)
+    page_number: int = Field(ge=1)
+    quote: str = Field(min_length=1, max_length=250)
+
+
+class DocumentSummaryDraft(BaseModel):
+    points: list[DocumentSummaryPoint] = Field(default_factory=list, max_length=8)
     uncertain: bool = False
 
 
@@ -377,6 +389,49 @@ def classify_document(
     }
 
 
+def mark_conflicting_fields(result: dict | None, pages: list[dict]) -> dict | None:
+    """Keep conflicting values for human review, including on older uploads."""
+    if not result:
+        return result
+    # This projection only needs award and completion lines.
+    text = "\n".join(
+        line
+        for page in pages
+        for line in page.get("text", "").splitlines()
+        if line.strip().casefold().startswith(
+            ("award status", "completion date:", "expected completion date:", "registrar summary ")
+        )
+    )
+    findings = analyze_document_findings([{"text": text}], datetime.now(UTC).date())
+    conflict_fields = {
+        "conflicting_award_status": "award_status",
+        "conflicting_completion_dates": "completion_date",
+    }
+    fields_to_review = {
+        conflict_fields[finding["code"]]
+        for finding in findings
+        if finding["code"] in conflict_fields
+    }
+    if not fields_to_review:
+        return result
+    fields = dict(result.get("fields") or {})
+    for field in fields_to_review:
+        fields[field] = None
+    evidence = [
+        item for item in result.get("evidence", [])
+        if item.get("field") not in fields_to_review
+    ]
+    return {
+        **result,
+        "fields": fields,
+        "evidence": evidence,
+        "verified_evidence_count": len(evidence),
+        "needs_review": sorted(set(result.get("needs_review", [])) | fields_to_review),
+        "uncertain": True,
+        "explanation": "Conflicting values were found. Review the extracted PDF text.",
+    }
+
+
 def extract_document_fields(
     filename: str,
     document_type: str,
@@ -476,7 +531,7 @@ def extract_document_fields(
         or bool(needs_review)
     )
 
-    return {
+    return mark_conflicting_fields({
         "fields": fields,
         "evidence": [item.model_dump() for item in evidence],
         "model_evidence_count": len(draft.evidence),
@@ -485,7 +540,7 @@ def extract_document_fields(
         "explanation": draft.explanation,
         "uncertain": uncertain,
         "model": ollama_model,
-    }
+    }, pages)
 
 
 @router.post("", status_code=201)
@@ -638,3 +693,116 @@ def view_document_file(
         media_type="application/pdf",
         filename=document["original_filename"],
     )
+
+
+@router.post("/{document_id}/analysis")
+def get_document_analysis(
+    document_id: str,
+    user: Annotated[dict, Depends(require_role("reviewer"))],
+):
+    """Return the stored extraction and AI analysis for reviewer inspection."""
+    try:
+        object_id = ObjectId(document_id)
+    except InvalidId as exc:
+        raise HTTPException(status_code=404, detail="Document not found") from exc
+
+    document = documents.find_one({"_id": object_id})
+    if not document:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    pages = document.get("extracted_pages", [])
+    extraction_status = document.get("extraction_status", "unknown")
+    summary_input_limit = 30_000
+    remaining_characters = summary_input_limit
+    summary_pages = []
+    for page in pages:
+        page_text = page.get("text", "")
+        if remaining_characters <= 0:
+            break
+        summary_pages.append(
+            {
+                "page_number": page.get("page_number"),
+                "text": page_text[:remaining_characters],
+            }
+        )
+        remaining_characters -= len(page_text[:remaining_characters])
+
+    input_truncated = (
+        sum(len(page.get("text", "")) for page in pages)
+        > summary_input_limit
+    )
+    summary = "No readable text was extracted, so an AI summary is unavailable."
+    summary_points = []
+    summary_uncertain = True
+
+    if any(page.get("text", "").strip() for page in summary_pages):
+        draft = call_ollama(
+            "document_summary_v1.txt",
+            {
+                "filename": document.get("original_filename", "unknown"),
+                "extraction_status": extraction_status,
+                "input_truncated": input_truncated,
+                "pages": summary_pages,
+            },
+            DocumentSummaryDraft,
+        )
+        if draft is not None:
+            seen_quotes = set()
+            seen_points = set()
+            for point in draft.points:
+                verified = valid_evidence(
+                    [
+                        EvidenceQuote(
+                            page_number=point.page_number,
+                            quote=point.quote,
+                        )
+                    ],
+                    pages,
+                )
+                if verified:
+                    quote_key = " ".join(verified[0].quote.casefold().split())
+                    point_key = " ".join(point.point.casefold().split()).rstrip(".!?")
+                    if quote_key in seen_quotes or point_key in seen_points:
+                        continue
+                    seen_quotes.add(quote_key)
+                    seen_points.add(point_key)
+                    summary_points.append(
+                        {
+                            "point": point.point,
+                            "page_number": verified[0].page_number,
+                            "quote": verified[0].quote,
+                        }
+                    )
+            summary_uncertain = (
+                draft.uncertain
+                or extraction_status != "complete"
+                or input_truncated
+                or not summary_points
+            )
+            if summary_points:
+                summary = " ".join(item["point"] for item in summary_points)
+            else:
+                summary = (
+                    "The AI could not provide a summary with quotes verified "
+                    "against the extracted PDF text. Review the extracted text below."
+                )
+        else:
+            summary = (
+                "The AI summary is unavailable. The extracted PDF text is still "
+                "available below for review."
+            )
+
+    return {
+        "id": str(document["_id"]),
+        "filename": document.get("original_filename", "unknown"),
+        "extraction_status": extraction_status,
+        "manual_review_required": document.get("manual_review_required", True),
+        "pages_with_text": len(pages),
+        "summary": summary,
+        "summary_points": summary_points,
+        "summary_uncertain": summary_uncertain,
+        "summary_input_truncated": input_truncated,
+        "document_classification": document.get("document_classification"),
+        "field_extraction": mark_conflicting_fields(document.get("field_extraction"), pages),
+        "pages": pages,
+    }
