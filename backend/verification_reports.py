@@ -26,6 +26,9 @@ reports = database["verification_reports"]
 
 ollama_url = os.getenv("OLLAMA_URL", "http://ollama:11434").rstrip("/")
 ollama_model = os.getenv("OLLAMA_MODEL", "qwen2.5:1.5b")
+# The synthetic retrieval comparison found equal recall at k=2, 4 and 6.
+# k=2 had the highest source precision on those five queries.
+REFERENCE_TOP_K = 2
 
 
 class ReportCheck(BaseModel):
@@ -311,7 +314,7 @@ def create_verification_report(
     citations = []
     if search_query:
         try:
-            citations = search_reference_chunks(search_query, limit=4)
+            citations = search_reference_chunks(search_query, limit=REFERENCE_TOP_K)
         except Exception as exc:
             raise HTTPException(
                 status_code=503,

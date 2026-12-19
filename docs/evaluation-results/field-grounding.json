@@ -1,0 +1,100 @@
+{
+  "dataset_id": "DOCVERIFY-SYNTHETIC-EVAL-001",
+  "model": "qwen2.5:1.5b",
+  "returned_values": 15,
+  "unsupported_values": 0,
+  "unsupported_value_rate": 0.0,
+  "scope": "Post-validation field-value text presence proxy; does not detect wrong field assignment, conflicts or unsupported prose.",
+  "values": [
+    {
+      "case_id": "valid-001",
+      "field": "student_name",
+      "value": "Riley Example",
+      "present_in_source": true
+    },
+    {
+      "case_id": "valid-001",
+      "field": "institution",
+      "value": "Example University",
+      "present_in_source": true
+    },
+    {
+      "case_id": "valid-001",
+      "field": "program",
+      "value": "Sample Computing Program",
+      "present_in_source": true
+    },
+    {
+      "case_id": "valid-001",
+      "field": "award_status",
+      "value": "Completed",
+      "present_in_source": true
+    },
+    {
+      "case_id": "valid-001",
+      "field": "completion_date",
+      "value": "2025-06-30",
+      "present_in_source": true
+    },
+    {
+      "case_id": "invalid-001",
+      "field": "student_name",
+      "value": "Morgan Sample",
+      "present_in_source": true
+    },
+    {
+      "case_id": "invalid-001",
+      "field": "institution",
+      "value": "Northstar Demo College",
+      "present_in_source": true
+    },
+    {
+      "case_id": "invalid-001",
+      "field": "award_status",
+      "value": "In progress",
+      "present_in_source": true
+    },
+    {
+      "case_id": "expired-001",
+      "field": "student_name",
+      "value": "Taylor Fiction",
+      "present_in_source": true
+    },
+    {
+      "case_id": "expired-001",
+      "field": "test_name",
+      "value": "Demo English Assessment",
+      "present_in_source": true
+    },
+    {
+      "case_id": "expired-001",
+      "field": "test_date",
+      "value": "2023-08-15",
+      "present_in_source": true
+    },
+    {
+      "case_id": "expired-001",
+      "field": "score",
+      "value": "82 out of 100",
+      "present_in_source": true
+    },
+    {
+      "case_id": "expired-001",
+      "field": "valid_through",
+      "value": "2025-08-15",
+      "present_in_source": true
+    },
+    {
+      "case_id": "inconsistent-001",
+      "field": "award_status",
+      "value": "Completed",
+      "present_in_source": true
+    },
+    {
+      "case_id": "manipulated-001",
+      "field": "completion_date",
+      "value": "2025-06-30",
+      "present_in_source": true
+    }
+  ]
+}

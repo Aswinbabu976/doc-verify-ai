@@ -88,5 +88,13 @@ jobs:
         run: python evaluate_dataset.py
         working-directory: backend
 
+      - name: Install Chromium for browser tests
+        run: npx playwright install --with-deps chromium
+        working-directory: frontend
+
+      - name: Run applicant and reviewer browser tests
+        run: npm run test:e2e -- --project=chromium
+        working-directory: frontend
+
       - name: Build Docker services
         run: docker compose build

@@ -52,6 +52,8 @@ def make_token(role: str) -> str:
 
 def test_applicant_can_upload_valid_pdf(monkeypatch, tmp_path):
     monkeypatch.setattr(auth_module, "users", FakeUsers("applicant"))
+    audit_events = []
+    monkeypatch.setattr(documents_module, "record_audit_event", lambda **event: audit_events.append(event))
 
     application_id = str(ObjectId())
     monkeypatch.setattr(
@@ -80,6 +82,7 @@ def test_applicant_can_upload_valid_pdf(monkeypatch, tmp_path):
     assert response.status_code == 201
     assert response.json()["filename"] == "synthetic.pdf"
     assert fake_documents.saved_document["uploaded_by"] == "test@example.com"
+    assert audit_events[0]["event_type"] == "document.uploaded"
     assert len(list(Path(tmp_path).iterdir())) == 1
 
 

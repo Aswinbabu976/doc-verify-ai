@@ -1,0 +1,280 @@
+{
+  "dataset_id": "DOCVERIFY-SYNTHETIC-EVAL-001",
+  "dataset_version": "1.0",
+  "synthetic_only": true,
+  "evaluation_date": "2026-12-01",
+  "text_capture_rate_percent": 100.0,
+  "average_pdf_parsing_seconds": 0.2817,
+  "verification_finding_true_positives": 5,
+  "verification_finding_false_positives": 0,
+  "verification_finding_false_negatives": 0,
+  "verification_finding_precision": 1.0,
+  "verification_finding_recall": 1.0,
+  "verification_finding_f1": 1.0,
+  "cost_per_document": null,
+  "cases": [
+    {
+      "case_id": "valid-001",
+      "label": "valid",
+      "extraction_status": "complete",
+      "pages": 1,
+      "text_capture_rate_percent": 100.0,
+      "pdf_parsing_seconds": 0.0155,
+      "expected_findings": [],
+      "predicted_findings": [],
+      "verification_findings": [],
+      "verification_true_positives": 0,
+      "verification_false_positives": 0,
+      "verification_false_negatives": 0,
+      "expected_document_type": "academic_transcript",
+      "predicted_document_type": "academic_transcript",
+      "classification_correct": true,
+      "classification_uncertain": false,
+      "predicted_fields": {
+        "student_name": "Riley Example",
+        "institution": "Example University",
+        "program": "Sample Computing Program",
+        "award_status": "Completed",
+        "completion_date": "2025-06-30",
+        "test_name": null,
+        "test_date": null,
+        "score": null,
+        "valid_through": null
+      },
+      "field_extraction_explanation": "The document provides clear and specific information about the student's name, institution, program, award status, and completion date.",
+      "model_evidence_count": 0,
+      "verified_evidence_count": 5,
+      "fields_needing_review": [],
+      "field_exact_matches": 5,
+      "field_exact_total": 5,
+      "field_extraction_uncertain": false,
+      "ai_processing_seconds": 165.405
+    },
+    {
+      "case_id": "invalid-001",
+      "label": "invalid",
+      "extraction_status": "complete",
+      "pages": 1,
+      "text_capture_rate_percent": 100.0,
+      "pdf_parsing_seconds": 0.9167,
+      "expected_findings": [
+        "missing_program"
+      ],
+      "predicted_findings": [
+        "missing_program"
+      ],
+      "verification_findings": [
+        {
+          "code": "missing_program",
+          "explanation": "The transcript does not contain a readable program value.",
+          "document_evidence": []
+        }
+      ],
+      "verification_true_positives": 1,
+      "verification_false_positives": 0,
+      "verification_false_negatives": 0,
+      "expected_document_type": "academic_transcript",
+      "predicted_document_type": "academic_transcript",
+      "classification_correct": true,
+      "classification_uncertain": false,
+      "predicted_fields": {
+        "student_name": "Morgan Sample",
+        "institution": "Northstar Demo College",
+        "program": null,
+        "award_status": "In progress",
+        "completion_date": null,
+        "test_name": null,
+        "test_date": null,
+        "score": null,
+        "valid_through": null
+      },
+      "field_extraction_explanation": "The document does not provide the program field or completion date.",
+      "model_evidence_count": 0,
+      "verified_evidence_count": 3,
+      "fields_needing_review": [
+        "completion_date",
+        "program"
+      ],
+      "field_exact_matches": 4,
+      "field_exact_total": 5,
+      "field_extraction_uncertain": true,
+      "ai_processing_seconds": 75.7359
+    },
+    {
+      "case_id": "expired-001",
+      "label": "expired",
+      "extraction_status": "complete",
+      "pages": 1,
+      "text_capture_rate_percent": 100.0,
+      "pdf_parsing_seconds": 0.1515,
+      "expected_findings": [
+        "expired_on_evaluation_date"
+      ],
+      "predicted_findings": [
+        "expired_on_evaluation_date"
+      ],
+      "verification_findings": [
+        {
+          "code": "expired_on_evaluation_date",
+          "explanation": "The stated validity date is before the evaluation date.",
+          "document_evidence": [
+            "Valid through: 2025-08-15"
+          ]
+        }
+      ],
+      "verification_true_positives": 1,
+      "verification_false_positives": 0,
+      "verification_false_negatives": 0,
+      "expected_document_type": "language_test_result",
+      "predicted_document_type": "language_test_result",
+      "classification_correct": true,
+      "classification_uncertain": true,
+      "predicted_fields": {
+        "student_name": "Taylor Fiction",
+        "institution": null,
+        "program": null,
+        "award_status": null,
+        "completion_date": null,
+        "test_name": "Demo English Assessment",
+        "test_date": "2023-08-15",
+        "score": "82 out of 100",
+        "valid_through": "2025-08-15"
+      },
+      "field_extraction_explanation": "The document provides clear and specific information about the student's name, test name, test date, score, and validity period.",
+      "model_evidence_count": 0,
+      "verified_evidence_count": 5,
+      "fields_needing_review": [],
+      "field_exact_matches": 5,
+      "field_exact_total": 5,
+      "field_extraction_uncertain": false,
+      "ai_processing_seconds": 89.7256
+    },
+    {
+      "case_id": "inconsistent-001",
+      "label": "inconsistent",
+      "extraction_status": "complete",
+      "pages": 1,
+      "text_capture_rate_percent": 100.0,
+      "pdf_parsing_seconds": 0.1137,
+      "expected_findings": [
+        "conflicting_completion_dates"
+      ],
+      "predicted_findings": [
+        "conflicting_completion_dates"
+      ],
+      "verification_findings": [
+        {
+          "code": "conflicting_completion_dates",
+          "explanation": "The document contains different completion dates.",
+          "document_evidence": [
+            "Completion date: 2025-06-30",
+            "Registrar summary completion date: 2025-07-30"
+          ]
+        }
+      ],
+      "verification_true_positives": 1,
+      "verification_false_positives": 0,
+      "verification_false_negatives": 0,
+      "expected_document_type": "academic_transcript",
+      "predicted_document_type": "academic_transcript",
+      "classification_correct": true,
+      "classification_uncertain": false,
+      "predicted_fields": {
+        "student_name": null,
+        "institution": null,
+        "program": null,
+        "award_status": "Completed",
+        "completion_date": null,
+        "test_name": null,
+        "test_date": null,
+        "score": null,
+        "valid_through": null
+      },
+      "field_extraction_explanation": "Conflicting values were found. Review the extracted PDF text.",
+      "model_evidence_count": 0,
+      "verified_evidence_count": 3,
+      "fields_needing_review": [
+        "completion_date",
+        "institution",
+        "program",
+        "student_name"
+      ],
+      "field_exact_matches": 0,
+      "field_exact_total": 4,
+      "field_extraction_uncertain": true,
+      "ai_processing_seconds": 51.9073
+    },
+    {
+      "case_id": "manipulated-001",
+      "label": "manipulated",
+      "extraction_status": "complete",
+      "pages": 1,
+      "text_capture_rate_percent": 100.0,
+      "pdf_parsing_seconds": 0.2113,
+      "expected_findings": [
+        "conflicting_award_status",
+        "simulated_alteration_warning"
+      ],
+      "predicted_findings": [
+        "conflicting_award_status",
+        "simulated_alteration_warning"
+      ],
+      "verification_findings": [
+        {
+          "code": "conflicting_award_status",
+          "explanation": "The document contains different award-status values.",
+          "document_evidence": [
+            "Award status: Completed",
+            "Award status (duplicate field): Not awarded"
+          ]
+        },
+        {
+          "code": "simulated_alteration_warning",
+          "explanation": "The synthetic fixture contains its simulated alteration test marker.",
+          "document_evidence": [
+            "Test marker: SIMULATED ALTERATION WARNING \u2014 synthetic evaluation fixture only."
+          ]
+        }
+      ],
+      "verification_true_positives": 2,
+      "verification_false_positives": 0,
+      "verification_false_negatives": 0,
+      "expected_document_type": "academic_transcript",
+      "predicted_document_type": "academic_transcript",
+      "classification_correct": true,
+      "classification_uncertain": false,
+      "predicted_fields": {
+        "student_name": null,
+        "institution": null,
+        "program": null,
+        "award_status": null,
+        "completion_date": "2025-06-30",
+        "test_name": null,
+        "test_date": null,
+        "score": null,
+        "valid_through": null
+      },
+      "field_extraction_explanation": "Conflicting values were found. Review the extracted PDF text.",
+      "model_evidence_count": 0,
+      "verified_evidence_count": 3,
+      "fields_needing_review": [
+        "award_status",
+        "institution",
+        "program",
+        "student_name"
+      ],
+      "field_exact_matches": 0,
+      "field_exact_total": 4,
+      "field_extraction_uncertain": true,
+      "ai_processing_seconds": 114.0445
+    }
+  ],
+  "ai_model": "qwen2.5:1.5b",
+  "classification_accuracy_percent": 100.0,
+  "field_exact_match_accuracy_percent": 60.87,
+  "field_precision": 1.0,
+  "field_recall": 0.5417,
+  "field_f1": 0.7027,
+  "average_ai_processing_seconds": 99.3637,
+  "metric_note": "Text capture measures PDF text parsing. Verification finding metrics measure deterministic date and text checks, not LLM finding detection. AI metrics are included only when run with --ai. The five synthetic cases are a smoke-test sample, not sufficient for broad performance claims. Cost is not measured."
+}

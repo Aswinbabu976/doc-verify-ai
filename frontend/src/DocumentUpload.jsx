@@ -46,7 +46,8 @@ export default function DocumentUpload({ applications = [] }) {
     formData.append("file", file);
 
     try {
-      const response = await fetch("http://localhost:8000/documents", {
+      const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:8000";
+      const response = await fetch(`${apiUrl}/documents`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}` },
         body: formData,
