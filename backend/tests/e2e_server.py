@@ -2,7 +2,9 @@
 
 import json
 import os
+import tempfile
 from datetime import UTC, datetime
+from pathlib import Path
 from urllib.parse import urlparse
 
 from fastapi.middleware.cors import CORSMiddleware
@@ -73,6 +75,8 @@ def fixture_references(query, limit):
 
 
 documents.call_ollama = fixture_model
+temporary_uploads = tempfile.TemporaryDirectory(prefix="docverify-e2e-")
+documents.upload_directory = Path(temporary_uploads.name)
 verification_reports.call_ollama = fixture_report
 verification_reports.search_reference_chunks = fixture_references
 
