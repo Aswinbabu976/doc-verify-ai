@@ -1,0 +1,8 @@
+{
+  "average_ai_seconds_per_document": 99.3637,
+  "power_watts": 100.0,
+  "price_per_kwh": 0.2,
+  "currency": "USD",
+  "estimated_electricity_cost_per_document": 0.00055202,
+  "scope": "Electricity during AI processing only. Excludes hardware, idle time, OCR and hosting."
+}

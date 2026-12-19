@@ -1,0 +1,90 @@
+{
+  "dataset_id": "DOCVERIFY-SYNTHETIC-EVAL-001",
+  "dataset_version": "1.0",
+  "synthetic_only": true,
+  "top_k": 2,
+  "results": {
+    "top_k": 2,
+    "query_count": 5,
+    "query_hit_rate_percent": 100.0,
+    "source_precision_at_k": 0.625,
+    "source_recall_at_k": 1.0,
+    "mean_reciprocal_rank": 1.0,
+    "cases": [
+      {
+        "query": "What fields may appear on the synthetic sample transcript?",
+        "expected_source_ids": [
+          "DEMO-TEMPLATE-001"
+        ],
+        "retrieved_source_ids": [
+          "DEMO-TEMPLATE-001",
+          "DEMO-POLICY-001"
+        ],
+        "relevant_source_ids_retrieved": [
+          "DEMO-TEMPLATE-001"
+        ],
+        "first_relevant_rank": 1,
+        "query_hit": true
+      },
+      {
+        "query": "What fictional institution names and aliases are in the demo reference?",
+        "expected_source_ids": [
+          "DEMO-INSTITUTIONS-001"
+        ],
+        "retrieved_source_ids": [
+          "DEMO-INSTITUTIONS-001"
+        ],
+        "relevant_source_ids_retrieved": [
+          "DEMO-INSTITUTIONS-001"
+        ],
+        "first_relevant_rank": 1,
+        "query_hit": true
+      },
+      {
+        "query": "What grade conversion scale is in the synthetic demo table?",
+        "expected_source_ids": [
+          "DEMO-GRADES-001"
+        ],
+        "retrieved_source_ids": [
+          "DEMO-GRADES-001"
+        ],
+        "relevant_source_ids_retrieved": [
+          "DEMO-GRADES-001"
+        ],
+        "first_relevant_rank": 1,
+        "query_hit": true
+      },
+      {
+        "query": "What sample language score does the fictional program require?",
+        "expected_source_ids": [
+          "DEMO-LANGUAGE-001"
+        ],
+        "retrieved_source_ids": [
+          "DEMO-LANGUAGE-001",
+          "DEMO-TEMPLATE-001"
+        ],
+        "relevant_source_ids_retrieved": [
+          "DEMO-LANGUAGE-001"
+        ],
+        "first_relevant_rank": 1,
+        "query_hit": true
+      },
+      {
+        "query": "According to the demo policy, what should a reviewer do if a required detail is missing?",
+        "expected_source_ids": [
+          "DEMO-POLICY-001"
+        ],
+        "retrieved_source_ids": [
+          "DEMO-POLICY-001",
+          "DEMO-LANGUAGE-001"
+        ],
+        "relevant_source_ids_retrieved": [
+          "DEMO-POLICY-001"
+        ],
+        "first_relevant_rank": 1,
+        "query_hit": true
+      }
+    ],
+    "metric_note": "Measures retrieval of expected synthetic source IDs. It does not measure generated-answer correctness or hallucination rate."
+  }
+}

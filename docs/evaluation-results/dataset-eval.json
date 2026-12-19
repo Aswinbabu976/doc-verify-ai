@@ -1,0 +1,145 @@
+{
+  "dataset_id": "DOCVERIFY-SYNTHETIC-EVAL-001",
+  "dataset_version": "1.0",
+  "synthetic_only": true,
+  "evaluation_date": "2026-12-01",
+  "text_capture_rate_percent": 100.0,
+  "average_pdf_parsing_seconds": 0.0197,
+  "verification_finding_true_positives": 5,
+  "verification_finding_false_positives": 0,
+  "verification_finding_false_negatives": 0,
+  "verification_finding_precision": 1.0,
+  "verification_finding_recall": 1.0,
+  "verification_finding_f1": 1.0,
+  "cost_per_document": null,
+  "cases": [
+    {
+      "case_id": "valid-001",
+      "label": "valid",
+      "extraction_status": "complete",
+      "pages": 1,
+      "text_capture_rate_percent": 100.0,
+      "pdf_parsing_seconds": 0.0642,
+      "expected_findings": [],
+      "predicted_findings": [],
+      "verification_findings": [],
+      "verification_true_positives": 0,
+      "verification_false_positives": 0,
+      "verification_false_negatives": 0
+    },
+    {
+      "case_id": "invalid-001",
+      "label": "invalid",
+      "extraction_status": "complete",
+      "pages": 1,
+      "text_capture_rate_percent": 100.0,
+      "pdf_parsing_seconds": 0.0087,
+      "expected_findings": [
+        "missing_program"
+      ],
+      "predicted_findings": [
+        "missing_program"
+      ],
+      "verification_findings": [
+        {
+          "code": "missing_program",
+          "explanation": "The transcript does not contain a readable program value.",
+          "document_evidence": []
+        }
+      ],
+      "verification_true_positives": 1,
+      "verification_false_positives": 0,
+      "verification_false_negatives": 0
+    },
+    {
+      "case_id": "expired-001",
+      "label": "expired",
+      "extraction_status": "complete",
+      "pages": 1,
+      "text_capture_rate_percent": 100.0,
+      "pdf_parsing_seconds": 0.0102,
+      "expected_findings": [
+        "expired_on_evaluation_date"
+      ],
+      "predicted_findings": [
+        "expired_on_evaluation_date"
+      ],
+      "verification_findings": [
+        {
+          "code": "expired_on_evaluation_date",
+          "explanation": "The stated validity date is before the evaluation date.",
+          "document_evidence": [
+            "Valid through: 2025-08-15"
+          ]
+        }
+      ],
+      "verification_true_positives": 1,
+      "verification_false_positives": 0,
+      "verification_false_negatives": 0
+    },
+    {
+      "case_id": "inconsistent-001",
+      "label": "inconsistent",
+      "extraction_status": "complete",
+      "pages": 1,
+      "text_capture_rate_percent": 100.0,
+      "pdf_parsing_seconds": 0.0087,
+      "expected_findings": [
+        "conflicting_completion_dates"
+      ],
+      "predicted_findings": [
+        "conflicting_completion_dates"
+      ],
+      "verification_findings": [
+        {
+          "code": "conflicting_completion_dates",
+          "explanation": "The document contains different completion dates.",
+          "document_evidence": [
+            "Completion date: 2025-06-30",
+            "Registrar summary completion date: 2025-07-30"
+          ]
+        }
+      ],
+      "verification_true_positives": 1,
+      "verification_false_positives": 0,
+      "verification_false_negatives": 0
+    },
+    {
+      "case_id": "manipulated-001",
+      "label": "manipulated",
+      "extraction_status": "complete",
+      "pages": 1,
+      "text_capture_rate_percent": 100.0,
+      "pdf_parsing_seconds": 0.0068,
+      "expected_findings": [
+        "conflicting_award_status",
+        "simulated_alteration_warning"
+      ],
+      "predicted_findings": [
+        "conflicting_award_status",
+        "simulated_alteration_warning"
+      ],
+      "verification_findings": [
+        {
+          "code": "conflicting_award_status",
+          "explanation": "The document contains different award-status values.",
+          "document_evidence": [
+            "Award status: Completed",
+            "Award status (duplicate field): Not awarded"
+          ]
+        },
+        {
+          "code": "simulated_alteration_warning",
+          "explanation": "The synthetic fixture contains its simulated alteration test marker.",
+          "document_evidence": [
+            "Test marker: SIMULATED ALTERATION WARNING \u2014 synthetic evaluation fixture only."
+          ]
+        }
+      ],
+      "verification_true_positives": 2,
+      "verification_false_positives": 0,
+      "verification_false_negatives": 0
+    }
+  ],
+  "metric_note": "Text capture measures PDF text parsing. Verification finding metrics measure deterministic date and text checks, not LLM finding detection. AI metrics are included only when run with --ai. The five synthetic cases are a smoke-test sample, not sufficient for broad performance claims. Cost is not measured."
+}
