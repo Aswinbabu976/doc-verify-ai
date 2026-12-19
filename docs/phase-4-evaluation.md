@@ -48,7 +48,7 @@ Run the backend tests with `python -m pytest` from `backend`. From `frontend`, i
 
 Run `python evaluate_dataset.py --ai` and `python evaluate_retrieval.py --top-k 2` from the backend with Ollama and Qdrant available. Repeat retrieval with 4 and 6. Save the JSON outputs. Run `python evaluate_grounding.py score-fields PATH_TO_AI_JSON` and `python estimate_inference_cost.py --evaluation PATH_TO_AI_JSON --watts 100 --price-per-kwh 0.20 --currency USD` to reproduce the proxy and cost scenario.
 
-Measured JSON results are in `docs/evaluation-results/`. The repository is [DocVerify AI](https://github.com/Aswinbabu976/doc-verify-ai) and the [CI workflow](https://github.com/Aswinbabu976/doc-verify-ai/actions/workflows/ci.yml) contains the passing runs. A [previous passing run](https://github.com/Aswinbabu976/doc-verify-ai/actions/runs/50491479701) covers the earlier baseline.
+Measured JSON results are in `docs/evaluation-results/`. The repository is [DocVerify AI](https://github.com/Aswinbabu976/doc-verify-ai) and the [CI workflow](https://github.com/Aswinbabu976/doc-verify-ai/actions/workflows/ci.yml) contains the passing runs. The [passing Phase 4 browser and backend run](https://github.com/Aswinbabu976/doc-verify-ai/actions/runs/50499592518) covers these code changes.
 
 ## Limitations
 
