@@ -1,28 +1,26 @@
-# DocVerify AI Architecture
+# DocVerify AI architecture
 
-## Selected technology stack
+The [README](../README.md) contains the current system, data relationship and AI/RAG diagrams, API guide and local setup instructions.
 
-- Frontend: React with Vite
-- Backend: Python with FastAPI
-- Main database: MongoDB
-- Vector database: Qdrant
-- Local services: Docker Compose
-- Continuous integration: GitHub Actions
+## Components
 
-## Phase 2 application flow
+- React and Vite provide the applicant, reviewer and administrator interface.
+- FastAPI authenticates users, enforces roles, handles applications and documents, and records audit events.
+- MongoDB stores account data, application records, document metadata, rule versions, reports and audit events. References between records are managed by the application.
+- A Docker volume holds uploaded PDFs. Text extraction uses PDF parsing and OCR where needed.
+- Ollama runs the configured local language model for classification, extraction and summaries.
+- Qdrant stores embedded reference chunks. Reference search provides excerpts for evidence-based reports.
 
-The applicant, reviewer, or administrator uses the React website. The website sends requests to the FastAPI backend. The backend checks the user's role, handles application and document actions, and stores account, application, status, and document metadata in MongoDB.
+## Review flow
 
-Uploaded test files will be stored in protected local storage managed by Docker, with their metadata recorded in MongoDB.
+1. The applicant creates an application and uploads a PDF.
+2. The backend validates the upload and extracts text.
+3. The reviewer inspects the document and its extracted evidence.
+4. The report checks saved rule versions against document evidence and relevant references.
+5. The reviewer records the final decision or requests additional documents.
 
-## Vector database and AI scope
+The model cannot establish document authenticity. Synthetic demo sources are not official policy. Missing or conflicting evidence requires human attention.
 
-Qdrant will run as a service in Docker Compose. During Phase 2 it is included as infrastructure only. OCR, embeddings, retrieval, and other AI/RAG features are planned for Phase 3. Qdrant will hold vector data and references, not original uploaded files.
+## Delivery
 
-## Development and data safeguards
-
-- Docker Compose will start the frontend, backend, MongoDB, and Qdrant services.
-- GitHub Actions will build the services and run linting and automated tests on pushes and pull requests.
-- Role permissions will be checked by the backend.
-- Use synthetic or anonymized documents only.
-- Keep passwords, API keys, and other secrets out of Git.
+Docker Compose runs the local services. GitHub Actions checks pull requests and pushes to main with linting, builds, backend tests, synthetic evaluation, browser tests and Docker builds. The browser test uses deterministic substitutes for AI and retrieval. Production deployment requires additional security and operational controls.
