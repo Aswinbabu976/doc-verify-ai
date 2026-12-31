@@ -7,7 +7,7 @@ AI-assisted PDF document verification with a human reviewer. This student protot
 - [Final project report](docs/DocVerifyAI-Final-Project-Report.pdf)
 - [Phase 4 evaluation report](docs/DocVerifyAI-Phase4-Evaluation-Testing-Report.pdf)
 - [Evaluation results and methods](docs/phase-4-evaluation.md)
-- **Video presentation** — pending recording and upload. Add the published video URL here before submission.
+- **Video presentation** —- [Watch the DocVerify AI Final Presentation] https://mediadesignhochschule-my.sharepoint.com/:v:/g/personal/asbabu_stud_mediadesign_de/IQBs3gkU8euUSpsUJzkRIac1AWXVTonnjHNruuId5kxPoRs?nav=eyJyZWZlcnJhbEluZm8iOnsicmVmZXJyYWxBcHAiOiJPbmVEcml2ZUZvckJ1c2luZXNzIiwicmVmZXJyYWxBcHBQbGF0Zm9ybSI6IldlYiIsInJlZmVycmFsTW9kZSI6InZpZXciLCJyZWZlcnJhbFZpZXciOiJNeUZpbGVzTGlua0NvcHkifX0&e=f3mhOv
 - [Presentation outline](docs/video-presentation-script.md)
 
 Repository: [DocVerify AI](https://github.com/Aswinbabu976/doc-verify-ai) · [CI runs](https://github.com/Aswinbabu976/doc-verify-ai/actions/workflows/ci.yml)
